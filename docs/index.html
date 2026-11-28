@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KITE Apex · 3D docking examples</title>
-<link rel="stylesheet" href="gallery.css">
-<script type="module" src="gallery.js"></script>
+<link rel="stylesheet" href="gallery.css?v=diverse-20">
+<script type="module" src="gallery.js?v=diverse-20"></script>
 </head>
 <body>
 <main class="site">
   <header class="masthead">
     <p class="product">KITE Apex</p>
     <h1>3D docking examples</h1>
-    <p class="muted">Selected known-pocket runs with Top1 RMSD below 1 Å.</p>
+    <p class="muted">20 known-pocket examples from distinct ligand families, all with Top1 RMSD below 2 Å.</p>
     <a class="small-screen-shortcut" href="#example-list">Browse the 20 examples ↓</a>
   </header>
   <div class="layout">
@@ -32,7 +32,7 @@
     <aside class="example-list" id="example-list" aria-labelledby="list-heading">
       <header>
         <h2 id="list-heading">20 examples</h2>
-        <p>Choose a structure</p>
+        <p>Choose a ligand</p>
       </header>
       <nav aria-label="Docking examples">
         <ul id="case-list"></ul>
@@ -44,6 +44,6 @@
     <a href="https://www.wwpdb.org/about/usage-policies">PDB data policy</a>
   </footer>
 </main>
-<script id="catalog" type="application/json">[{"id":"8A9O","ligand":"COA","rmsd_A":0.8068522348970308,"rotatable_bonds":18,"heavy_atoms":48},{"id":"9M3D","ligand":"NAD","rmsd_A":0.6073864278425001,"rotatable_bonds":11,"heavy_atoms":44},{"id":"9QLC","ligand":"FAD","rmsd_A":0.6876659045106243,"rotatable_bonds":13,"heavy_atoms":53},{"id":"8Q9U","ligand":"NAD","rmsd_A":0.4692646975467433,"rotatable_bonds":11,"heavy_atoms":44},{"id":"9KNP","ligand":"NAD","rmsd_A":0.940049932063572,"rotatable_bonds":11,"heavy_atoms":44},{"id":"8Q5X","ligand":"ADP","rmsd_A":0.23509185911515934,"rotatable_bonds":6,"heavy_atoms":27},{"id":"9EEH","ligand":"PAL","rmsd_A":0.4385391231121791,"rotatable_bonds":6,"heavy_atoms":16},{"id":"9TCH","ligand":"ATP","rmsd_A":0.7887113213255513,"rotatable_bonds":8,"heavy_atoms":31},{"id":"9JJW","ligand":"GDP","rmsd_A":0.5037667820671445,"rotatable_bonds":6,"heavy_atoms":28},{"id":"8C05","ligand":"FMN","rmsd_A":0.7366650865063576,"rotatable_bonds":7,"heavy_atoms":31},{"id":"9EPN","ligand":"AGS","rmsd_A":0.5158979018771929,"rotatable_bonds":8,"heavy_atoms":31},{"id":"8PMM","ligand":"ATP","rmsd_A":0.5638992989487036,"rotatable_bonds":8,"heavy_atoms":31},{"id":"8HAC","ligand":"ADP","rmsd_A":0.5694221014586889,"rotatable_bonds":6,"heavy_atoms":27},{"id":"8ROF","ligand":"ADP","rmsd_A":0.6381820752035513,"rotatable_bonds":6,"heavy_atoms":27},{"id":"38LJ","ligand":"ADP","rmsd_A":0.583264646432284,"rotatable_bonds":6,"heavy_atoms":27},{"id":"8OU3","ligand":"EF2","rmsd_A":0.15310368004102673,"rotatable_bonds":1,"heavy_atoms":19},{"id":"9IGG","ligand":"A1I4B","rmsd_A":0.38094659775987993,"rotatable_bonds":4,"heavy_atoms":29},{"id":"9VRF","ligand":"A1ES9","rmsd_A":0.2482692046952258,"rotatable_bonds":1,"heavy_atoms":15},{"id":"9E2B","ligand":"TRP","rmsd_A":0.4458343489085006,"rotatable_bonds":3,"heavy_atoms":15},{"id":"8RAI","ligand":"ZXN","rmsd_A":0.2878486166146314,"rotatable_bonds":6,"heavy_atoms":23}]</script>
+<script id="catalog" type="application/json">[{"id":"8A9O","name":"Coenzyme A","ligand":"COA","family":"Coenzyme","rmsd_A":0.8068522348970308,"heavy_atoms":48,"rotatable_bonds":18},{"id":"1HWK","name":"Atorvastatin","ligand":"117","family":"Statin","rmsd_A":1.0136663368382244,"rotatable_bonds":12,"heavy_atoms":41},{"id":"1IEP","name":"Imatinib","ligand":"STI","family":"ABL kinase inhibitor","rmsd_A":0.9515122624935928,"rotatable_bonds":7,"heavy_atoms":37},{"id":"3LN1","name":"Celecoxib","ligand":"CEL","family":"Anti-inflammatory","rmsd_A":0.6151688242325782,"rotatable_bonds":3,"heavy_atoms":26},{"id":"3HS4","name":"Acetazolamide","ligand":"AZM","family":"Carbonic anhydrase inhibitor","rmsd_A":1.0808478509591797,"rotatable_bonds":2,"heavy_atoms":13},{"id":"3ERT","name":"4-Hydroxytamoxifen","ligand":"OHT","family":"Estrogen receptor modulator","rmsd_A":1.2453182221756647,"rotatable_bonds":8,"heavy_atoms":29},{"id":"1M2Z","name":"Dexamethasone","ligand":"DEX","family":"Corticosteroid","rmsd_A":0.38800458898243556,"rotatable_bonds":2,"heavy_atoms":28},{"id":"1DHI","name":"Methotrexate","ligand":"MTX","family":"Antifolate","rmsd_A":1.2964298531900686,"rotatable_bonds":9,"heavy_atoms":33},{"id":"4EY7","name":"Donepezil","ligand":"E20","family":"Acetylcholinesterase inhibitor","rmsd_A":0.5598319473607363,"rotatable_bonds":6,"heavy_atoms":28},{"id":"1UZF","name":"Captopril","ligand":"MCO","family":"ACE inhibitor","rmsd_A":1.1918942468668468,"rotatable_bonds":3,"heavy_atoms":14},{"id":"8OU3","name":"(S)-Thalidomide","ligand":"EF2","family":"Immunomodulatory imide","rmsd_A":0.15310368004102673,"rotatable_bonds":1,"heavy_atoms":19},{"id":"9U5V","name":"Lumichrome","ligand":"LUM","family":"Alloxazine","rmsd_A":0.31987588131093014,"rotatable_bonds":0,"heavy_atoms":18},{"id":"9PUB","name":"Biotin","ligand":"BTN","family":"Ureido-thiophane","rmsd_A":0.3769060725167478,"rotatable_bonds":5,"heavy_atoms":16},{"id":"9FZJ","name":"SR-12813","ligand":"SRL","family":"Bisphosphonate ester","rmsd_A":0.45532079866503916,"rotatable_bonds":11,"heavy_atoms":33},{"id":"8B35","name":"Naringenin","ligand":"NAR","family":"Flavanone","rmsd_A":0.39567019094190076,"rotatable_bonds":1,"heavy_atoms":20},{"id":"8CEY","name":"TH11233","ligand":"UEF","family":"Imidazothiazole","rmsd_A":0.2706573696848211,"rotatable_bonds":2,"heavy_atoms":17},{"id":"9E2B","name":"L-Tryptophan","ligand":"TRP","family":"Aromatic amino acid","rmsd_A":0.4458343489085006,"rotatable_bonds":3,"heavy_atoms":15},{"id":"7H66","name":"Diarylcyclobutenone","ligand":"A1AO2","family":"Cyclobutenone","rmsd_A":0.5186966631214558,"rotatable_bonds":4,"heavy_atoms":30},{"id":"8OO2","name":"Amido-chelocardin","ligand":"AV8","family":"Tetracycline derivative","rmsd_A":0.5351338754617079,"rotatable_bonds":1,"heavy_atoms":30},{"id":"9FLC","name":"Thienopyridine derivative","ligand":"A1IDA","family":"Thienopyridine","rmsd_A":0.22243186543727234,"rotatable_bonds":2,"heavy_atoms":21}]</script>
 </body>
 </html>
