@@ -1,4 +1,4 @@
-![KITE Apex terminal artwork of a child flying a kite, composed of drug names.](kite-apex-cover.png)
+![A child flying a kite against a dark background.](kite-apex-cover.png)
 
 # KITE Apex
 
