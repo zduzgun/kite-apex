@@ -12,14 +12,7 @@ Build on each platform with:
 cargo build --release --locked --features cuda-cnn
 ```
 
-The distributed Windows binary uses x86_64-pc-windows-gnu. A compatible
-MinGW-w64 linker is required for that target. From Linux with the Rust Windows GNU target
-and MinGW installed:
-
-```sh
-CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc \
-  cargo build --release --locked --target x86_64-pc-windows-gnu --features cuda-cnn
-```
+The Windows target is x86_64-pc-windows-gnu. Use the linker and C compiler setup in [the build guide](docs/BUILD.md).
 
 The Linux binary uses x86_64-unknown-linux-gnu. A host linker and glibc headers
 are required. The build can resolve pinned Rust crates through Cargo's registry
@@ -29,4 +22,4 @@ The CUDA path opens ONNX Runtime supplied by the user's platform.
 To verify the replacement, rebuild after editing
 vendor/apex_ga/src/prepare/meeko_tree.rs on both platforms, or
 vendor/apex_math/src/lib.rs on Windows. Run the rebuilt executable with the same
-external model and MMFF94 data files. See QUICKSTART.md and MODELS.md for the data.
+external model and MMFF94 data files. See [MODELS.md](MODELS.md) and the [source build guide](docs/BUILD.md) for data and compiler setup.

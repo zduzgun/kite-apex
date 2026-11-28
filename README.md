@@ -1,4 +1,4 @@
-![A child flying a kite against a dark background.](kite-apex-cover.png)
+![A child flying a kite against a dark background.](assets/readme/kite-apex-cover.png)
 
 # KITE Apex
 
@@ -6,7 +6,7 @@ Known-pocket protein–ligand docking with pooled pose search and three-model CN
 
 This guide covers the local **1.0.0-alpha.3** candidate for Windows and Linux x86-64. The Linux verification used Ubuntu 24.04 WSL. Keep the executable, preparation tools and data from the same release. Alpha.3 accepts pocket JSON. The local RC24-based rc.2 accepts pocket TXT or JSON.
 
-[Setup](#prepare-the-local-files-once) · [First run](#first-run) · [Inputs](#input-files) · [Batch](#run-a-cpu-batch) · [Licensing](#licensing-and-attribution)
+[Setup](#prepare-the-local-files-once) · [First run](#first-run) · [Inputs](#input-files) · [Batch](#run-a-cpu-batch) · [Licensing](#licensing-and-attribution) · [Build from source](docs/BUILD.md) · [Release status](docs/releases/ALPHA.3.md)
 
 Verify the package archive against its `SHA256SUMS`, then extract it. Keep the executable and `tools/` together. On Linux run `chmod +x ./kite` if extraction drops the executable bit.
 
@@ -52,13 +52,13 @@ Use `KITE_CNN_MODEL_DIR` to point to an alternate absolute models directory and 
 
 ### 8A9O / coenzyme A
 
-[Open the 20-example 3D gallery](https://zduzgun.github.io/kite-apex/) · [ChimeraX session](8a9o-apex-interactive.cxs?raw=true)
+[Open the 20-example 3D gallery](https://zduzgun.github.io/kite-apex/) · [ChimeraX session](examples/viewers/8a9o-apex-interactive.cxs?raw=true)
 
 The gallery opens on 8A9O. Use the list to switch between 20 selected Alpha.3 Apex runs, each with a Top1 RMSD below 1 Å. Drag to rotate, then scroll or pinch to zoom. **Binding pocket** shows both ligand poses and the residues within 4 Å of either pose. Select a residue to see its minimum heavy-atom distance. Use the layer controls to toggle crystal COA (blue) and Apex Top1 (orange).
 
 This selected known-pocket example has **18 rotatable bonds** and 48 heavy atoms in the ligand. Alpha.3 Apex CPU ranked **169 poses**. The first-ranked pose and the best pose in the full pool both had **0.807 Å** heavy-atom RMSD to deposited COA A201 and the Top1 pose passed **22/22 PoseBusters checks**. The SDF, score CSV and Top1 PDB were byte-identical on Windows x86-64 and Ubuntu 24.04 WSL x86-64. [Experimental structure PDB 8A9O](https://www.rcsb.org/structure/8A9O) · [RMSD method](https://www.rdkit.org/docs/source/rdkit.Chem.rdMolAlign.html#rdkit.Chem.rdMolAlign.CalcRMS)
 
-After [preparing the local files](#prepare-the-local-files-once), extract the [8A9O example ZIP](KITE-Apex-example-8A9O.zip) alongside the executable. The ZIP includes the three prepared inputs and their checksums under `examples/8a9o/`. Run from the executable directory and use a new output path for each run.
+After [preparing the local files](#prepare-the-local-files-once), extract the [8A9O example ZIP](examples/archives/KITE-Apex-example-8A9O.zip) alongside the executable. The ZIP includes the three prepared inputs and their checksums under `examples/8a9o/`. Run from the executable directory and use a new output path for each run.
 
 <details open>
 <summary><strong>Windows PowerShell</strong></summary>
@@ -81,7 +81,7 @@ RAYON_NUM_THREADS=4 ./kite dock --mode apex --device cpu --resources 100 --outpu
 
 </details>
 
-Open `8a9o-results/results.csv` for the ranked scores and `8a9o-results/complex_top1.pdb` for the binding pose in its receptor. The [5V8O Hop example](QUICKSTART.md#2-run-the-example) is available for a shorter installation check.
+Open `8a9o-results/results.csv` for the ranked scores and `8a9o-results/complex_top1.pdb` for the binding pose in its receptor. The [5V8O Hop example](docs/guide/QUICKSTART.md#2-run-the-example) is available for a shorter installation check.
 
 ## Input files
 
