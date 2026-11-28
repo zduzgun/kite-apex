@@ -9,17 +9,11 @@
 > [!IMPORTANT]
 > This is the documentation review for **1.0.0-alpha.3**. To try it, use your local Windows or Linux candidate package. Before the first docking run, prepare **one MMFF94 parameter file and three GNINA ONNX models**. Each subsequent run uses a receptor PDB, a single 3D heavy-atom ligand SDF and a pocket JSON.
 
-## Example output
-
-![Two dot plots of nine docked poses. The mean CNN pose score sets the pose rank. Pose 2 has the highest predicted affinity.](5v8o-hop-cpu-figure.svg)
-
-The 5V8O / 8ZM example exported nine poses in the Alpha.3 Hop CPU run. Pose 1 had the highest mean CNN pose score (0.926) and became `complex_top1.pdb`. Pose 2 had the highest predicted CNN affinity (5.10 pK). Both columns contain model outputs from this single example.
-
-[Example results CSV](5v8o-hop-cpu-results.csv) · [Figure comparison](FIGURE-REVIEW.md)
-
 ## First run
 
-After [preparing the local files](QUICKSTART.md#1-prepare-the-four-local-data-files-once), extract the [5V8O example](KITE-Apex-example-5V8O.zip) alongside the executable. Run the commands from that directory. This smoke test selects Hop for a short CPU run. Omit `--mode` to use Cruise, the default.
+[![KITE Apex first-run guide. Prepare one MMFF94 JSON and three GNINA ONNX files once. Provide receptor PDB, 3D heavy-atom ligand SDF and pocket JSON. Check the CNNs on CPU, then run Hop docking. Open the output folder for the ranking, poses and top complex.](first-run.svg)](QUICKSTART.md)
+
+After [preparing the local files](QUICKSTART.md#1-prepare-the-four-local-data-files-once), extract the [5V8O example](KITE-Apex-example-5V8O.zip) alongside the executable. Run the commands from that directory and use a new output folder. The example uses Hop on CPU. Omit `--mode` to use Cruise, the default.
 
 <details open>
 <summary><strong>Windows PowerShell</strong></summary>
@@ -43,7 +37,15 @@ After [preparing the local files](QUICKSTART.md#1-prepare-the-four-local-data-fi
 
 The CPU check verifies the three ONNX hashes and runs CNN inference. The docking command checks the MMFF94 JSON when it starts.
 
-Open `example-results/results.csv` for the ranking and `example-results/complex_top1.pdb` to inspect the highest-ranked pose in its receptor. Windows x86-64 and Ubuntu 24.04 WSL x86-64 produced byte-identical results CSV, pose SDF and Top1 PDB in this example.
+### Read the output
+
+| File in `example-results/` | Contents |
+| --- | --- |
+| `results.csv` | Ranked poses and their scores |
+| `poses.sdf` | Structures of the exported ligand poses |
+| `complex_top1.pdb` | Highest-ranked pose with its receptor |
+
+The recorded 5V8O example exported nine poses. [Pocket JSON format and troubleshooting](QUICKSTART.md#3-dock-into-your-own-known-pocket)
 
 ## Choose a profile
 
@@ -56,15 +58,9 @@ Open `example-results/results.csv` for the ranking and `example-results/complex_
 
 All profiles rank the candidate poses by the mean CNN pose score. Use the [user guide](USER-GUIDE.md) for your own pocket, output interpretation, CPU batch runs and troubleshooting.
 
-## Version and validation
+## Release notes
 
-| Build | Scope | Recorded local CPU check |
-| --- | --- | --- |
-| **1.0.0-alpha.3** | Distribution candidate documented here. Pocket JSON with locally prepared MMFF94 and ONNX files. | DEV20 Apex reproduced Alpha.2 exactly in 20/20 cases, with 2,782 scored poses per platform. |
-| **RC24-based 1.0.0-rc.2** | Internal single-executable reference. Pocket TXT or JSON with embedded data. | DEV20 Apex reproduced RC24 exactly in 20/20 cases, with 2,774 scored poses per platform. |
-| **Apex+** | Separate experimental Linux pilot using a KITE2 pose provider. | Outside the standard Apex guide. |
-
-Windows x86-64 and Ubuntu 24.04 WSL x86-64 were used for the reported CPU comparisons. These are regression checks against the named references. See the [draft release notes](GITHUB-RELEASE.md) for the checked outputs.
+The [draft release notes](GITHUB-RELEASE.md) document the Alpha.3 package scope and local CPU regression checks.
 
 ## Licensing and attribution
 
