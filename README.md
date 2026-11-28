@@ -52,9 +52,9 @@ Use `KITE_CNN_MODEL_DIR` to point to an alternate absolute models directory and 
 
 ### 8A9O / coenzyme A
 
-[Download the interactive Three.js viewer](8a9o-apex-3d.html?raw=true) · [ChimeraX session](8a9o-apex-interactive.cxs?raw=true)
+[Open the interactive 3D viewer](https://zduzgun.github.io/kite-apex/) · [ChimeraX session](8a9o-apex-interactive.cxs?raw=true)
 
-Open the downloaded HTML in a WebGL 2 browser. Select **Binding pocket** to show the ligands and residues within 4 Å. Drag to rotate. The layer controls toggle crystal COA (blue) and the Apex Top1 pose (orange). The viewer runs locally with its coordinates and Three.js bundled alongside the controls.
+The viewer opens directly in your browser. Drag to rotate, then scroll or pinch to zoom. **Binding pocket** shows both ligand poses and the residues within 4 Å of either pose. Select a residue to see its minimum heavy-atom distance. Use the layer controls to toggle crystal COA (blue) and Apex Top1 (orange).
 
 This selected known-pocket example has **18 rotatable bonds** and 48 heavy atoms in the ligand. Alpha.3 Apex CPU ranked **169 poses**. The first-ranked pose and the best pose in the full pool both had **0.807 Å** heavy-atom RMSD to deposited COA A201 and the Top1 pose passed **22/22 PoseBusters checks**. The SDF, score CSV and Top1 PDB were byte-identical on Windows x86-64 and Ubuntu 24.04 WSL x86-64. [Experimental structure PDB 8A9O](https://www.rcsb.org/structure/8A9O) · [RMSD method](https://www.rdkit.org/docs/source/rdkit.Chem.rdMolAlign.html#rdkit.Chem.rdMolAlign.CalcRMS)
 
