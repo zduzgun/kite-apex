@@ -7,6 +7,14 @@
 > [!IMPORTANT]
 > This is the documentation review for **1.0.0-alpha.3**. To try it, use your local Windows or Linux candidate package. Before the first docking run, prepare **one MMFF94 parameter file and three GNINA ONNX models**. Each subsequent run uses a receptor PDB, a single 3D heavy-atom ligand SDF and a pocket JSON.
 
+## Example output
+
+![Two dot plots of nine docked poses. The mean CNN pose score sets the pose rank. Pose 2 has the highest predicted affinity.](5v8o-hop-cpu-figure.svg)
+
+The 5V8O / 8ZM example exported nine poses in the Alpha.3 Hop CPU run. Pose 1 had the highest mean CNN pose score (0.926) and became `complex_top1.pdb`. Pose 2 had the highest predicted CNN affinity (5.10 pK). Both columns contain model outputs from this single example.
+
+[Example results CSV](5v8o-hop-cpu-results.csv) · [Figure comparison](FIGURE-REVIEW.md)
+
 ## First run
 
 After [preparing the local files](QUICKSTART.md#1-prepare-the-four-local-data-files-once), extract the [5V8O example](KITE-Apex-example-5V8O.zip) alongside the executable. Run the commands from that directory. This smoke test selects Hop for a short CPU run. Omit `--mode` to use Cruise, the default.
@@ -33,9 +41,7 @@ After [preparing the local files](QUICKSTART.md#1-prepare-the-four-local-data-fi
 
 The CPU check verifies the three ONNX hashes and runs CNN inference. The docking command checks the MMFF94 JSON when it starts.
 
-Open `example-results/results.csv` for the ranking and `example-results/complex_top1.pdb` to inspect the highest-ranked pose in its receptor. The recorded Alpha.3 example scored and exported **nine poses** on Windows x86-64 and Ubuntu 24.04 WSL x86-64.
-
-![From a receptor PDB, heavy-atom ligand SDF and pocket JSON, KITE searches for candidate poses, scores them with three CNNs, then writes a ranked table, pose SDF and Top1 complex.](workflow.svg)
+Open `example-results/results.csv` for the ranking and `example-results/complex_top1.pdb` to inspect the highest-ranked pose in its receptor. Windows x86-64 and Ubuntu 24.04 WSL x86-64 produced byte-identical results CSV, pose SDF and Top1 PDB in this example.
 
 ## Choose a profile
 

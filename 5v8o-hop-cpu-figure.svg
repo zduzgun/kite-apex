@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="790" viewBox="0 0 680 790" role="img" aria-labelledby="fig-title fig-desc" font-family="Arial, Helvetica, sans-serif">
+  <title id="fig-title">5V8O / 8ZM: CNN pose score and predicted affinity for nine exported poses (KITE Apex 1.0.0-alpha.3, Hop profile, CPU)</title>
+  <desc id="fig-desc">The figure has one row per pose. The left panel shows the mean score from three CNNs on a 0 to 1 scale. This score sets the rank. The right panel shows predicted CNN affinity in pK. Pose 1 has the highest pose score, 0.926. Pose 2 has the highest predicted affinity, 5.10 pK. All values are model outputs from 5V8O / 8ZM. The Windows and Ubuntu WSL runs produced byte-identical CSV, SDF and Top1 PDB files.</desc>
+
+  <rect x="0" y="0" width="680" height="790" fill="#ffffff"/>
+
+  <!-- Title block -->
+  <text x="24" y="44" font-size="26" font-weight="700" fill="#111827">5V8O / 8ZM · Nine exported poses</text>
+  <text x="24" y="78" font-size="22" fill="#374151">KITE Apex 1.0.0-alpha.3 &#183; Hop profile &#183; CPU</text>
+
+  <!-- Column headers -->
+  <text x="60" y="166" font-size="21" font-weight="700" fill="#111827" text-anchor="middle">Rank</text>
+  <text x="100" y="140" font-size="22" font-weight="700" fill="#1d4f91">CNN pose score (0&#8211;1)</text>
+  <text x="100" y="166" font-size="21" fill="#374151">mean of 3 CNNs · sets rank</text>
+  <text x="440" y="140" font-size="22" font-weight="700" fill="#9a3412">Predicted affinity</text>
+  <text x="440" y="166" font-size="21" fill="#374151">pK, model output</text>
+
+  <!-- Alternate row bands (even ranks) -->
+  <g fill="#f3f4f6">
+    <rect x="24" y="223" width="632" height="46"/>
+    <rect x="24" y="315" width="632" height="46"/>
+    <rect x="24" y="407" width="632" height="46"/>
+    <rect x="24" y="499" width="632" height="46"/>
+  </g>
+
+  <!-- Gridlines -->
+  <g stroke="#d1d5db" stroke-width="1">
+    <line x1="170" y1="177" x2="170" y2="591"/>
+    <line x1="240" y1="177" x2="240" y2="591"/>
+    <line x1="310" y1="177" x2="310" y2="591"/>
+    <line x1="380" y1="177" x2="380" y2="591"/>
+    <line x1="440" y1="177" x2="440" y2="591"/>
+    <line x1="490" y1="177" x2="490" y2="591"/>
+    <line x1="540" y1="177" x2="540" y2="591"/>
+    <line x1="590" y1="177" x2="590" y2="591"/>
+    <line x1="640" y1="177" x2="640" y2="591"/>
+  </g>
+  <!-- Zero baseline for pose score -->
+  <line x1="100" y1="177" x2="100" y2="596" stroke="#6b7280" stroke-width="1.5"/>
+
+  <!-- Axes -->
+  <g stroke="#6b7280" stroke-width="1.5">
+    <line x1="100" y1="596" x2="380" y2="596"/>
+    <line x1="440" y1="596" x2="640" y2="596"/>
+    <line x1="100" y1="596" x2="100" y2="604"/>
+    <line x1="240" y1="596" x2="240" y2="604"/>
+    <line x1="380" y1="596" x2="380" y2="604"/>
+    <line x1="440" y1="596" x2="440" y2="604"/>
+    <line x1="490" y1="596" x2="490" y2="604"/>
+    <line x1="540" y1="596" x2="540" y2="604"/>
+    <line x1="590" y1="596" x2="590" y2="604"/>
+    <line x1="640" y1="596" x2="640" y2="604"/>
+  </g>
+  <g font-size="21" fill="#374151" text-anchor="middle">
+    <text x="100" y="628">0</text>
+    <text x="240" y="628">0.5</text>
+    <text x="380" y="628">1</text>
+    <text x="440" y="628">3.5</text>
+    <text x="540" y="628">4.5</text>
+    <text x="640" y="628">5.5</text>
+  </g>
+
+  <!-- Rank labels -->
+  <g font-size="22" fill="#111827" text-anchor="middle">
+    <text x="60" y="208">1</text>
+    <text x="60" y="254">2</text>
+    <text x="60" y="300">3</text>
+    <text x="60" y="346">4</text>
+    <text x="60" y="392">5</text>
+    <text x="60" y="438">6</text>
+    <text x="60" y="484">7</text>
+    <text x="60" y="530">8</text>
+    <text x="60" y="576">9</text>
+  </g>
+
+  <!-- Pose score: stems from zero -->
+  <g stroke="#1d4f91" stroke-width="3" stroke-opacity="0.45">
+    <line x1="100" y1="200" x2="359.4" y2="200"/>
+    <line x1="100" y1="246" x2="354.1" y2="246"/>
+    <line x1="100" y1="292" x2="341.6" y2="292"/>
+    <line x1="100" y1="338" x2="334.7" y2="338"/>
+    <line x1="100" y1="384" x2="269.6" y2="384"/>
+    <line x1="100" y1="430" x2="262.5" y2="430"/>
+    <line x1="100" y1="476" x2="255.2" y2="476"/>
+    <line x1="100" y1="522" x2="192.7" y2="522"/>
+    <line x1="100" y1="568" x2="167.2" y2="568"/>
+  </g>
+  <!-- Pose score: dots -->
+  <g fill="#1d4f91">
+    <circle cx="359.4" cy="200" r="7"/>
+    <circle cx="354.1" cy="246" r="7"/>
+    <circle cx="341.6" cy="292" r="7"/>
+    <circle cx="334.7" cy="338" r="7"/>
+    <circle cx="269.6" cy="384" r="7"/>
+    <circle cx="262.5" cy="430" r="7"/>
+    <circle cx="255.2" cy="476" r="7"/>
+    <circle cx="192.7" cy="522" r="7"/>
+    <circle cx="167.2" cy="568" r="7"/>
+  </g>
+  <!-- Pose score: values -->
+  <g font-size="21" fill="#1f2937">
+    <text x="369" y="207">0.926</text>
+    <text x="364" y="253">0.908</text>
+    <text x="351" y="299">0.863</text>
+    <text x="344" y="345">0.838</text>
+    <text x="279" y="391">0.606</text>
+    <text x="272" y="437">0.580</text>
+    <text x="265" y="483">0.554</text>
+    <text x="202" y="529">0.331</text>
+    <text x="177" y="575">0.240</text>
+  </g>
+
+  <!-- Predicted affinity: dots (no stems; pK scale does not start at zero) -->
+  <g fill="#9a3412">
+    <circle cx="581.0" cy="200" r="7"/>
+    <circle cx="600.2" cy="246" r="7"/>
+    <circle cx="542.5" cy="292" r="7"/>
+    <circle cx="582.9" cy="338" r="7"/>
+    <circle cx="561.8" cy="384" r="7"/>
+    <circle cx="512.2" cy="430" r="7"/>
+    <circle cx="490.6" cy="476" r="7"/>
+    <circle cx="463.2" cy="522" r="7"/>
+    <circle cx="473.9" cy="568" r="7"/>
+  </g>
+  <!-- Predicted affinity: values -->
+  <g font-size="21" fill="#1f2937">
+    <text x="591" y="207">4.91</text>
+    <text x="610" y="253">5.10</text>
+    <text x="552" y="299">4.53</text>
+    <text x="593" y="345">4.93</text>
+    <text x="572" y="391">4.72</text>
+    <text x="522" y="437">4.22</text>
+    <text x="501" y="483">4.01</text>
+    <text x="473" y="529">3.73</text>
+    <text x="484" y="575">3.84</text>
+  </g>
+
+  <!-- Notes -->
+  <g font-size="21" fill="#374151">
+    <text x="24" y="676">Single-fixture model outputs.</text>
+    <text x="24" y="704">Affinity values are model predictions.</text>
+    <text x="24" y="742">Windows and Ubuntu WSL produced identical</text>
+    <text x="24" y="770">CSV, SDF and Top1 PDB files.</text>
+  </g>
+</svg>
