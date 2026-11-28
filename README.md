@@ -1,3 +1,5 @@
+![KITE Apex terminal artwork of a child flying a kite, composed of drug names.](kite-apex-cover.png)
+
 # KITE Apex
 
 **Known-pocket protein–ligand docking with pooled pose search and three-model CNN ranking.**
