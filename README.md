@@ -54,7 +54,7 @@ Use `KITE_CNN_MODEL_DIR` to point to an alternate absolute models directory and 
 
 [Open the 20-example 3D gallery](https://zduzgun.github.io/kite-apex/) · [ChimeraX session](examples/viewers/8a9o-apex-interactive.cxs?raw=true)
 
-The gallery opens on 8A9O. Use the list to switch between 20 selected Alpha.3 Apex runs, each with a Top1 RMSD below 1 Å. Drag to rotate, then scroll or pinch to zoom. **Binding pocket** shows both ligand poses and the residues within 4 Å of either pose. Select a residue to see its minimum heavy-atom distance. Use the layer controls to toggle crystal COA (blue) and Apex Top1 (orange).
+The gallery opens on 8A9O (coenzyme A). The 20 selected Alpha.3 Apex runs cover distinct ligand families, each with a Top1 RMSD below 2 Å. The list identifies each ligand by name and PDB entry. Drag to rotate, then scroll or pinch to zoom. **Binding pocket** shows both ligand poses and the residues within 4 Å of either pose. Select a residue to see its minimum heavy-atom distance. Use the layer controls to toggle the crystal ligand (blue) and the Apex Top1 pose (orange).
 
 This selected known-pocket example has **18 rotatable bonds** and 48 heavy atoms in the ligand. Alpha.3 Apex CPU ranked **169 poses**. The first-ranked pose and the best pose in the full pool both had **0.807 Å** heavy-atom RMSD to deposited COA A201 and the Top1 pose passed **22/22 PoseBusters checks**. The SDF, score CSV and Top1 PDB were byte-identical on Windows x86-64 and Ubuntu 24.04 WSL x86-64. [Experimental structure PDB 8A9O](https://www.rcsb.org/structure/8A9O) · [RMSD method](https://www.rdkit.org/docs/source/rdkit.Chem.rdMolAlign.html#rdkit.Chem.rdMolAlign.CalcRMS)
 
