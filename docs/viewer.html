@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KITE Apex molecular viewer</title>
+<link rel="stylesheet" href="viewer.css">
+<script src="viewer.js" defer></script>
+</head>
+<body>
+<main>
+  <nav class="controls" aria-label="Camera presets">
+    <button type="button" data-view="pocket" aria-pressed="true">Binding pocket</button>
+    <button type="button" data-view="ligand" aria-pressed="false">Ligands only</button>
+    <button type="button" data-view="overview" aria-pressed="false">Whole receptor</button>
+    <button type="button" id="reset">Reset view</button>
+  </nav>
+  <div id="viewport"><p id="message" role="status">Loading the 3D model…</p></div>
+  <div class="legend" role="group" aria-label="Layers">
+    <label><input type="checkbox" id="crystal" checked><span class="mark crystal" aria-hidden="true"></span>Crystal ligand</label>
+    <label><input type="checkbox" id="apex" checked><span class="mark apex" aria-hidden="true"></span>Apex Top1</label>
+    <label><input type="checkbox" id="ao" checked>Ambient occlusion</label>
+  </div>
+  <details>
+    <summary><span id="count"></span> pocket residues within 4 Å</summary>
+    <div id="residues"></div><p id="selection" aria-live="polite"></p>
+  </details>
+  <p class="guide">Drag to rotate · Scroll or pinch to zoom · Whole receptor uses its Cα trace.</p>
+</main>
+<script id="coordinates" type="application/json"></script>
+</body>
+</html>
