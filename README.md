@@ -7,7 +7,9 @@
 [Run the 5V8O example](QUICKSTART.md#2-run-the-example) · [Prepare the four local files](QUICKSTART.md#1-prepare-the-four-local-data-files-once) · [User guide](USER-GUIDE.md) · [Licensing](LICENSING.md)
 
 > [!IMPORTANT]
-> This is the documentation review for **1.0.0-alpha.3**. To try it, use your local Windows or Linux candidate package. Before the first docking run, prepare **one MMFF94 parameter file and three GNINA ONNX models**. Each subsequent run uses a receptor PDB, a single 3D heavy-atom ligand SDF and a pocket JSON.
+> This is the documentation review for **1.0.0-alpha.3**. To try it, use your local Windows or Linux candidate package. Before the first docking run, prepare **one MMFF94 parameter file and three GNINA ONNX models**. Each subsequent run uses a receptor PDB, a single 3D heavy-atom ligand SDF and a pocket file.
+
+**Pocket format by build.** Alpha.3 uses `box.json` in this guide. The local RC24-based `1.0.0-rc.2` accepts both `config.txt` and JSON. [Pocket file formats](USER-GUIDE.md#input-files)
 
 ## First run
 
