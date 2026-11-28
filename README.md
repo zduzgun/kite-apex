@@ -52,9 +52,9 @@ Use `KITE_CNN_MODEL_DIR` to point to an alternate absolute models directory and 
 
 ### 8A9O / coenzyme A
 
-![ChimeraX view of the 8A9O binding pocket. Crystal coenzyme A is blue and the highest-ranked Apex pose is orange.](8a9o-apex-overlay.png)
+[Download the interactive Three.js viewer](8a9o-apex-3d.html?raw=true) · [ChimeraX session](8a9o-apex-interactive.cxs?raw=true)
 
-*ChimeraX 1.12 view of the deposited COA ligand and the CNN-ranked Apex Top1 pose in the receptor frame. Blue shows the crystal ligand and orange shows the docked pose.*
+Open the downloaded HTML in a WebGL 2 browser. Select **Binding pocket** to show the ligands and residues within 4 Å. Drag to rotate. The layer controls toggle crystal COA (blue) and the Apex Top1 pose (orange). The viewer runs locally with its coordinates and Three.js bundled alongside the controls.
 
 This selected known-pocket example has **18 rotatable bonds** and 48 heavy atoms in the ligand. Alpha.3 Apex CPU ranked **169 poses**. The first-ranked pose and the best pose in the full pool both had **0.807 Å** heavy-atom RMSD to deposited COA A201 and the Top1 pose passed **22/22 PoseBusters checks**. The SDF, score CSV and Top1 PDB were byte-identical on Windows x86-64 and Ubuntu 24.04 WSL x86-64. [Experimental structure PDB 8A9O](https://www.rcsb.org/structure/8A9O) · [RMSD method](https://www.rdkit.org/docs/source/rdkit.Chem.rdMolAlign.html#rdkit.Chem.rdMolAlign.CalcRMS)
 
