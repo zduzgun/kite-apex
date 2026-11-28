@@ -13,8 +13,6 @@
 
 ## First run
 
-[![KITE Apex first-run guide. Prepare one MMFF94 JSON and three GNINA ONNX files once. Provide receptor PDB, 3D heavy-atom ligand SDF and pocket JSON. Check the CNNs on CPU, then run Hop docking. Open the output folder for the ranking, poses and top complex.](first-run.svg)](QUICKSTART.md)
-
 After [preparing the local files](QUICKSTART.md#1-prepare-the-four-local-data-files-once), extract the [5V8O example](KITE-Apex-example-5V8O.zip) alongside the executable. Run the commands from that directory and use a new output folder. The example uses Hop on CPU. Omit `--mode` to use Cruise, the default.
 
 <details open>
