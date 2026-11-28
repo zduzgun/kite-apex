@@ -8,7 +8,7 @@ This guide covers **1.0.0-alpha.3** on Windows x86-64 and Linux x86-64. The reco
 
 1. Obtain the local Alpha.3 package for your platform and compare its SHA-256 with the package manifest. Extract it into its own folder. On Linux, run `chmod +x ./kite` if your extraction tool removes the executable bit.
 2. Follow the [one-time preparation](QUICKSTART.md#1-prepare-the-four-local-data-files-once). Prepare one MMFF94 JSON and three ONNX files in the executable's adjacent `models/` folder. Use the exact filenames and hashes from [MODELS.md](MODELS.md) and the quickstart. The reference conversion used PyTorch 2.14.1+cu130 on CPU.
-3. Extract the [5V8O example](KITE-Apex-example-5V8O.zip) into the executable directory. Run the [CPU check and example commands](README.md#first-run). Repeating the example requires a new output path.
+3. Run the [8A9O Apex example](README.md#first-run) or the short [5V8O Hop check](QUICKSTART.md#2-run-the-example). Use a new output path for each run.
 
 `doctor --device cpu` runs inference with the three CNNs on a synthetic grid. The docking command checks the MMFF94 file when it starts. After preparation, the CPU workflow uses the local executable and data files.
 
