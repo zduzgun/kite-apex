@@ -34,7 +34,16 @@ pub(crate) fn run(
     vina_pdbqt: Option<[&Path; 2]>,
     reference_ligands: Option<[&Path; 2]>,
 ) -> Result<(), String> {
-    run_engine_pool(receptor, ligand, bounds, output, profile, options, ga_receptor_pdbqt, vina_pdbqt, reference_ligands)
+    let text_pocket = bounds.extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("txt"))
+        .then(|| crate::pocket::TextBox::open(bounds))
+        .transpose()?;
+    let bounds = text_pocket.as_ref().map_or(bounds, |pocket| pocket.path.as_path());
+    run_engine_pool(receptor, ligand, bounds, output, profile, options, ga_receptor_pdbqt, vina_pdbqt, reference_ligands)?;
+    if let Some(pocket) = text_pocket {
+        pocket.save(output)?;
+    }
+    Ok(())
 }
 
 #[cfg(feature = "benchmark-controls")]

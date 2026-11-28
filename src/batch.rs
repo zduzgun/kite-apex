@@ -33,7 +33,7 @@ struct ResultRow<'a> {
 pub(crate) fn help() {
     println!("Usage: {USAGE}");
     println!("Run independent CPU docking processes. Up to four jobs, with up to four CPU workers per job.");
-    println!("Manifest: a JSON array of jobs with id, receptor, ligand and box_json. Relative input paths are resolved against the manifest directory.");
+    println!("Manifest: a JSON array of jobs with id, receptor, ligand and box_json. The box_json key accepts a JSON pocket or a TXT pocket. Relative input paths are resolved against the manifest directory.");
     println!("Choose a new output directory. Each case uses its own subdirectory. See logs/ and batch_summary.json for errors.");
 }
 

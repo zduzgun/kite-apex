@@ -1,4 +1,4 @@
-# Rebuild or relink KITE Apex 1.0.0-alpha.3
+# Rebuild or relink KITE Apex 1.0.0-alpha.4
 
 Use the matching source archive that accompanies the binaries. It includes the
 Rust adaptations and the original third-party license files. The combined work

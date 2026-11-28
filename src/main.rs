@@ -9,6 +9,8 @@ mod cuda;
 #[cfg(feature = "embedded-cnn")]
 mod dock;
 #[cfg(feature = "embedded-cnn")]
+mod pocket;
+#[cfg(feature = "embedded-cnn")]
 mod doctor;
 #[cfg(feature = "embedded-cnn")]
 mod ga_symmetry;
@@ -64,16 +66,17 @@ fn welcome() {
 }
 
 #[cfg(feature = "embedded-cnn")]
-const DOCK_USAGE: &str = "kite dock [--mode hop|cruise|soar|apex] [--output-poses N|all] RECEPTOR.pdb LIGAND.sdf BOX.json NEW_OUTPUT_DIR";
+const DOCK_USAGE: &str = "kite dock [--mode hop|cruise|soar|apex] [--output-poses N|all] RECEPTOR.pdb LIGAND.sdf POCKET NEW_OUTPUT_DIR";
 
 #[cfg(feature = "embedded-cnn")]
-const DOCK_EXAMPLE: &str = "kite dock --mode cruise receptor.pdb ligand.sdf box.json results";
+const DOCK_EXAMPLE: &str = "kite dock --mode cruise receptor.pdb ligand.sdf config.txt results";
 
 #[cfg(feature = "embedded-cnn")]
 fn dock_help() {
     println!("Dock and rank poses with the three ONNX models.\n\nUsage: {DOCK_USAGE}\nExample: {DOCK_EXAMPLE}");
-    println!("\nUse an output directory that does not exist yet.");
-    println!("Outputs: results.txt, results.csv, poses.sdf, complex_top1.pdb, run.json, CITATIONS.txt.");
+    println!("\nPocket input: box.json or a UTF-8 config.txt with center_x/y/z and size_x/y/z in Å.");
+    println!("Use an output directory that does not exist yet.");
+    println!("Outputs: results.txt, results.csv, poses.sdf, complex_top1.pdb, run.json, CITATIONS.txt. TXT input also creates pocket.json.");
     println!("Profiles: hop, cruise (default), soar, apex. See kite profiles.");
     println!("--output-poses N|all: export the top N ranked poses (default: 10), or the complete ranked pool.");
     println!("--resources 60|80|100: limit CPU workers (default: 80 percent of available CPUs).");
@@ -95,7 +98,7 @@ fn help() {
     println!("  kite calibrate [--mode MODE] RECEPTOR.pdb LIGAND.sdf BOX.json NEW_OUTPUT_DIR\n      Measure docking latency and save a validated local recommendation. Run kite calibrate --help.");
     #[cfg(feature = "embedded-cnn")]
     print!(
-        "\nCPU docking and raw scoring (development)\n  kite dock [--mode hop|cruise|soar|apex] [--output-poses N|all] RECEPTOR.pdb LIGAND.sdf BOX.json NEW_OUTPUT_DIR\n  kite dock --ga-receptor-pdbqt RECEPTOR.pdbqt RECEPTOR.pdb LIGAND.sdf BOX.json NEW_OUTPUT_DIR\n      The dock command accepts --vina-pdbqt RECEPTOR.pdbqt QUERY.pdbqt for QVina2 and GNINA.\n      --reference-ligands GNINA.sdf GA.sdf selects the prepared ligand paths for enabled GNINA and KITE-GA generators.\n      --ga-receptor-pdbqt optionally supplies prepared receptor hydrogens for KITE-GA.\n      Rank fresh physical poses with three ONNX models. Default mode: cruise. Run kite profiles to list each mode's pose generators.\n  kite gnina-original [--cnn-receptor-pdb RECEPTOR.pdb] RECEPTOR.pdbqt LIGAND.sdf BOX.json NEW_OUTPUT_DIR\n      Original GNINA v1.3.3 pose pipeline (explicit-H V2000 or V3000 ligand, CNN-ranked refined pool, 1 A filter, 9 poses).\n  kite score RECEPTOR.pdb POSES.sdf [CASE_ID]\n      Score existing SDF poses with the ONNX models.\n\nCNN diagnostics\n  kite type-raw RECEPTOR.pdb POSES.sdf\n      Report atom channels, radii and grid centers.\n  kite score-grid CASE_ID POSE_1.f32 [POSE_2.f32 ...]\n      Run the three ONNX models on prepared 28 x 48 x 48 x 48 FP32 grids.\n  kite score-typed CASE.json\n      Voxelize atoms with supplied channels, radii and center, then score.\n"
+        "\nCPU docking and raw scoring (development)\n  kite dock [--mode hop|cruise|soar|apex] [--output-poses N|all] RECEPTOR.pdb LIGAND.sdf POCKET NEW_OUTPUT_DIR\n  kite dock --ga-receptor-pdbqt RECEPTOR.pdbqt RECEPTOR.pdb LIGAND.sdf BOX.json NEW_OUTPUT_DIR\n      The dock command accepts --vina-pdbqt RECEPTOR.pdbqt QUERY.pdbqt for QVina2 and GNINA.\n      POCKET accepts JSON or TXT.\n      --reference-ligands GNINA.sdf GA.sdf selects the prepared ligand paths for enabled GNINA and KITE-GA generators.\n      --ga-receptor-pdbqt optionally supplies prepared receptor hydrogens for KITE-GA.\n      Rank fresh physical poses with three ONNX models. Default mode: cruise. Run kite profiles to list each mode's pose generators.\n  kite gnina-original [--cnn-receptor-pdb RECEPTOR.pdb] RECEPTOR.pdbqt LIGAND.sdf BOX.json NEW_OUTPUT_DIR\n      Original GNINA v1.3.3 pose pipeline (explicit-H V2000 or V3000 ligand, CNN-ranked refined pool, 1 A filter, 9 poses).\n  kite score RECEPTOR.pdb POSES.sdf [CASE_ID]\n      Score existing SDF poses with the ONNX models.\n\nCNN diagnostics\n  kite type-raw RECEPTOR.pdb POSES.sdf\n      Report atom channels, radii and grid centers.\n  kite score-grid CASE_ID POSE_1.f32 [POSE_2.f32 ...]\n      Run the three ONNX models on prepared 28 x 48 x 48 x 48 FP32 grids.\n  kite score-typed CASE.json\n      Voxelize atoms with supplied channels, radii and center, then score.\n"
     );
 }
 

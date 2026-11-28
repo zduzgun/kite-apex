@@ -1,6 +1,6 @@
 # Build KITE Apex from source
 
-The repository contains the Alpha.3 source under review. It uses the same production implementation as the frozen Alpha.3 candidate. See [source review scope](review/SOURCE-SCOPE.md) for the changes to comments and development tests.
+The repository contains the Alpha.4 source. It uses the Alpha.3 search and ranking implementation with an additional TXT pocket input. See [source review scope](review/SOURCE-SCOPE.md) for the changes to comments and development tests.
 
 ## Requirements
 
@@ -39,5 +39,5 @@ Use the compiler environment for the target above. The fixture-free checks can r
 
 ```sh
 cargo check --locked --all-targets --features cuda-cnn
-cargo test --manifest-path vendor/apex_ga/Cargo.toml --locked --features mmff94,parallel --no-run
+KITE_MMFF94_DATA=/path/to/mmff94.json cargo test --manifest-path vendor/apex_ga/Cargo.toml --locked --features mmff94,parallel
 ```

@@ -1,10 +1,10 @@
-# KITE Apex 1.0.0-alpha.3 quickstart
+# KITE Apex 1.0.0-alpha.4 quickstart
 
 Use the Windows x86-64 ZIP in PowerShell or the Linux x86-64 ZIP in a Linux shell. Verify the archive against the release's `SHA256SUMS`, extract it into its own folder and open a terminal there. On Linux, run `chmod +x ./kite` if the extraction tool drops the executable bit.
 
 | PowerShell | Linux |
 | --- | --- |
-| `Get-FileHash -Algorithm SHA256 .\KITE-Apex-1.0.0-alpha.3-windows-x86_64.zip` | `sha256sum -c --ignore-missing SHA256SUMS` |
+| `Get-FileHash -Algorithm SHA256 .\KITE-Apex-1.0.0-alpha.4-windows-x86_64.zip` | `sha256sum -c --ignore-missing SHA256SUMS` |
 | `.\kite.exe profiles` | `./kite profiles` |
 
 Keep the executable and its `tools` folder together. The executable looks for `models` beside itself. Use absolute paths in `KITE_CNN_MODEL_DIR` and `KITE_MMFF94_DATA` if you keep the prepared files elsewhere. The first variable names a directory and the second names the MMFF94 JSON file itself.
@@ -46,13 +46,13 @@ Extract [KITE-Apex-example-5V8O.zip](../../examples/archives/KITE-Apex-example-5
 **PowerShell**
 
 ```powershell
-.\kite.exe dock --mode hop --device cpu .\examples\5v8o\receptor.pdb .\examples\5v8o\ligand.sdf .\examples\5v8o\box.json .\example-results
+.\kite.exe dock --mode hop --device cpu .\examples\5v8o\receptor.pdb .\examples\5v8o\ligand.sdf .\examples\5v8o\config.txt .\example-results
 ```
 
 **Linux**
 
 ```bash
-./kite dock --mode hop --device cpu examples/5v8o/receptor.pdb examples/5v8o/ligand.sdf examples/5v8o/box.json example-results
+./kite dock --mode hop --device cpu examples/5v8o/receptor.pdb examples/5v8o/ligand.sdf examples/5v8o/config.txt example-results
 ```
 
 The local Windows and Linux CPU runs each scored and exported nine poses. Look for `results.csv`, `poses.sdf`, `complex_top1.pdb`, `run.json`, `results.txt` and `CITATIONS.txt` in `example-results`. The example exercises the workflow with deposited structure data.
