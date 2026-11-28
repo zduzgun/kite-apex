@@ -1,0 +1,14 @@
+KITE Apex 1.0.0-alpha.3
+Copyright 2026 KITE contributors.
+
+The original KITE portions are available under Apache-2.0. All vendor
+components retain their applicable upstream notices and terms.
+
+This product includes a Rust adaptation of Meeko 0.8.0 under LGPL 2.1.
+The Windows binary additionally includes GNU libc derived math under
+LGPL-2.1-or-later and attributed Sun fdlibm routines. Recipients can
+modify those parts and rebuild the program, including reverse engineering
+to debug such modifications under LGPL 2.1 section 6. See RELINKING.md.
+
+For GNINA, libmolgrid, QVina, RDKit, LAPACK, OpenBLAS, Boost, the O’Neill
+and NumPy SeedSequence, and Arm see PROVENANCE.md and the vendor notices.
