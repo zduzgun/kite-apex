@@ -4,7 +4,7 @@
 
 Known-pocket protein–ligand docking with pooled pose search and three-model CNN ranking.
 
-Development proposal for an optional second download with Boltz-2 fixed-pose affinity scoring: [KITE Apex Affinity](docs/affinity-edition.md).
+The optional edition for Boltz-2 fixed-pose affinity scoring is **KITE Apex Affinity**. See [edition status and test requirements](docs/affinity-edition.md).
 
 This guide covers **1.0.0-alpha.4** for Windows and Linux x86-64. The Linux verification used Ubuntu 24.04 WSL. Keep the executable and preparation tools from the same release. Use `config.txt` or JSON for the pocket.
 
