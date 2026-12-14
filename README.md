@@ -4,6 +4,21 @@
 
 Known-pocket protein–ligand docking with pooled pose search and three-model CNN ranking.
 
+## F_Bench study versions
+
+The public [benchmark repository](https://github.com/zduzgun/kite-apex-benchmark) hosts the [numerical release](https://github.com/zduzgun/kite-apex-benchmark/releases/tag/v2026.12.13) and independent analysis scripts for *Complementary Pose Sampling and Ranking in Protein–Ligand Docking with KITE Apex and Apex+*. Zenodo DOI 10.5281/zenodo.25160840 is reserved for the companion data deposit and remains inactive until publication.
+
+| Target | Version and scope |
+|---|---|
+| Paired four-core CPU comparison | Linux x86-64, 1.0.0-alpha.5.standalone.1. The separate GNINA 1.3.3 comparator used 32/132. |
+| MN5 generator experiment | Linux CUDA, revision 1 and the seeded benchmark variant. Historical Hop used KITE-GA. Later profile names can select different generators. |
+| Integrated Apex+ | Separate KITE2 launcher, model weights and runtime. KITE2 used the H100 and the three CNNs ran on the CPU. |
+| Current packaging tests | Windows x64 and Linux x86-64, 1.0.0-alpha.5.standalone.4. A cross-platform example verifies packaging only. |
+
+First-party KITE Apex software in this repository is licensed under the [Apache License, Version 2.0](LICENSE) (`Apache-2.0`), permitting academic and commercial use without a separate commercial agreement. Adapted third-party components (`Meeko` and Windows `glibc`/`fdlibm` math under `LGPL-2.1`; see [`RELINKING.md`](RELINKING.md)), external `GNINA` ONNX models and `RDKit` `MMFF94` data ([`MODELS.md`](MODELS.md)), and `KITE` trademarks ([`TRADEMARK_POLICY.md`](TRADEMARK_POLICY.md)) follow their respective terms.
+
+## Historical installation guide
+
 This guide covers **1.0.0-alpha.4** for Windows and Linux x86-64. The Linux verification used Ubuntu 24.04 WSL. Keep the executable and preparation tools from the same release. Use `config.txt` or JSON for the pocket.
 
 [Setup](#prepare-the-local-files-once) · [First run](#first-run) · [Inputs](#input-files) · [Batch](#run-a-cpu-batch) · [Licensing](#licensing-and-attribution) · [Build from source](docs/BUILD.md) · [Release status](docs/releases/ALPHA.4.md)
@@ -206,29 +221,6 @@ Alpha.3 reproduced Alpha.2 on all 20 DEV20 cases, with 2,782 ranked poses per pl
 
 Original KITE code is Apache-2.0 where contributors hold the rights. Third-party terms apply to the adapted code, models and data. The Alpha.3 Rust GNINA search port runs without Open Babel. GNINA documents an Apache option with source conditions and a GPL route for its Open Babel build. Meeko adaptations on both platforms and GNU libc-derived math on Windows retain the applicable LGPL notices and rebuild terms. Alpha.3 requires locally prepared MMFF94 data and GNINA weights. The wwPDB provides the original experimental structures under CC0 1.0. Credit the PDB depositors when using them. [License and third-party terms](LICENSING.md) · [Notices](NOTICE) · [Source provenance](PROVENANCE.md) · [LGPL rebuild instructions](RELINKING.md) · [wwPDB usage policy](https://www.wwpdb.org/about/usage-policies)
 
+## Acknowledgments
 
----
-
-## License, Commercial Use, Citation & Trademark
-
-### License
-
-KITE Apex is prepared for release under the [Apache License, Version 2.0](LICENSE) (`SPDX-License-Identifier: Apache-2.0`). The license permits academic and commercial use, modification, and redistribution subject to its terms.
-
-Third-party software, model weights, datasets, and other materials retain their respective upstream licenses. See [`NOTICE`](NOTICE) and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for component-level details.
-
-> **Repository Status:** Prepared locally under `Apache-2.0` (`zduzgun/kite-apex` is currently private pending institutional release confirmation). Adapted `Meeko 0.8.0` (`vendor/apex_ga`) and Windows `glibc` math (`vendor/apex_math`) retain `LGPL-2.1` / `LGPL-2.1-or-later` terms with full source and [`RELINKING.md`](RELINKING.md) instructions; external GNINA weights and MMFF94 parameter tables are loaded locally by the user (`MODELS.md`).
-
-### Citation
-
-If you use KITE Apex in scientific research, please cite the software release ([`CITATION.cff`](CITATION.cff)) and associated publication as good scientific practice.
-
-### Commercial use
-
-Commercial use of the Apache-2.0-licensed software does not require a separate commercial agreement.
-
-Optional enterprise support, custom integrations, and managed deployment services may be offered separately under independent agreements.
-
-### Trademark
-
-The Apache-2.0 software license does not grant rights to use `KITE`, `KITE Studio`, `KITE Apex`, `KITE Affinity`, or `AssayHub` names, logos, or branding beyond reasonable nominative attribution permitted by applicable law and Section 6 of the license. See [`TRADEMARK_POLICY.md`](TRADEMARK_POLICY.md).
+We thank the [AutoDock Vina](https://github.com/ccsb-scripps/AutoDock-Vina), [QuickVina 2](https://github.com/QVina/qvina), [GNINA](https://github.com/gnina/gnina), [Meeko](https://github.com/forlilab/Meeko), [RDKit](https://github.com/rdkit/rdkit), [tract](https://github.com/sonos/tract), [PoseBusters](https://github.com/maabuu/posebusters), and [Boltz-2](https://github.com/jwohlwend/boltz) teams for making their open-source docking engines, neural scoring models, and chemical perception tools available to the community. We also thank the [wwPDB](https://www.wwpdb.org) and [ChEMBL](https://www.ebi.ac.uk/chembl/) teams for maintaining open structural and bioactivity archives, and the Barcelona Supercomputing Center (BSC-CNS, MareNostrum 5) and TÜBİTAK ULAKBİM (TRUBA) for high-performance computing resources.
