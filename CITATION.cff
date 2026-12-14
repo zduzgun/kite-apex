@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+title: "KITE Apex: Multi-Engine Known-Pocket Molecular Docking and Three-CNN Ensemble Ranking"
+message: "If you use this software or resource in scientific research, please cite it using the metadata below."
+type: software
+version: "1.0.0-alpha.5"
+license: "Apache-2.0"
+repository-code: "https://github.com/zduzgun/kite-apex"
+abstract: "Known-pocket protein-ligand molecular docking combining KITE3, KITE-GA, QuickVina 2.1, and GNINA conformational generators with three-CNN ranking."
+authors:
+  - family-names: "Düzgün"
+    given-names: "Zekeriya"
+    orcid: "https://orcid.org/0000-0001-6420-6292"
+    affiliation: "Department of Medical Biology, Faculty of Medicine, Giresun University, Giresun, Türkiye"

@@ -205,3 +205,30 @@ Alpha.3 reproduced Alpha.2 on all 20 DEV20 cases, with 2,782 ranked poses per pl
 ## Licensing and attribution
 
 Original KITE code is Apache-2.0 where contributors hold the rights. Third-party terms apply to the adapted code, models and data. The Alpha.3 Rust GNINA search port runs without Open Babel. GNINA documents an Apache option with source conditions and a GPL route for its Open Babel build. Meeko adaptations on both platforms and GNU libc-derived math on Windows retain the applicable LGPL notices and rebuild terms. Alpha.3 requires locally prepared MMFF94 data and GNINA weights. The wwPDB provides the original experimental structures under CC0 1.0. Credit the PDB depositors when using them. [License and third-party terms](LICENSING.md) · [Notices](NOTICE) · [Source provenance](PROVENANCE.md) · [LGPL rebuild instructions](RELINKING.md) · [wwPDB usage policy](https://www.wwpdb.org/about/usage-policies)
+
+
+---
+
+## License, Commercial Use, Citation & Trademark
+
+### License
+
+KITE Apex is prepared for release under the [Apache License, Version 2.0](LICENSE) (`SPDX-License-Identifier: Apache-2.0`). The license permits academic and commercial use, modification, and redistribution subject to its terms.
+
+Third-party software, model weights, datasets, and other materials retain their respective upstream licenses. See [`NOTICE`](NOTICE) and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for component-level details.
+
+> **Repository Status:** Prepared locally under `Apache-2.0` (`zduzgun/kite-apex` is currently private pending institutional release confirmation). Adapted `Meeko 0.8.0` (`vendor/apex_ga`) and Windows `glibc` math (`vendor/apex_math`) retain `LGPL-2.1` / `LGPL-2.1-or-later` terms with full source and [`RELINKING.md`](RELINKING.md) instructions; external GNINA weights and MMFF94 parameter tables are loaded locally by the user (`MODELS.md`).
+
+### Citation
+
+If you use KITE Apex in scientific research, please cite the software release ([`CITATION.cff`](CITATION.cff)) and associated publication as good scientific practice.
+
+### Commercial use
+
+Commercial use of the Apache-2.0-licensed software does not require a separate commercial agreement.
+
+Optional enterprise support, custom integrations, and managed deployment services may be offered separately under independent agreements.
+
+### Trademark
+
+The Apache-2.0 software license does not grant rights to use `KITE`, `KITE Studio`, `KITE Apex`, `KITE Affinity`, or `AssayHub` names, logos, or branding beyond reasonable nominative attribution permitted by applicable law and Section 6 of the license. See [`TRADEMARK_POLICY.md`](TRADEMARK_POLICY.md).
