@@ -4,16 +4,18 @@
 
 Known-pocket protein–ligand docking with pooled pose search and three-model CNN ranking.
 
-## F_Bench study versions
+## F_Bench V7 study versions
 
-The public [benchmark repository](https://github.com/zduzgun/kite-apex-benchmark) hosts the [numerical release](https://github.com/zduzgun/kite-apex-benchmark/releases/tag/v2026.12.13) and independent analysis scripts for *Complementary Pose Sampling and Ranking in Protein–Ligand Docking with KITE Apex and Apex+*. Zenodo DOI 10.5281/zenodo.25160840 is reserved for the companion data deposit and remains inactive until publication.
+The default branch preserves the earlier alpha.4 source and guide. Check out a study tag for its matching root `Cargo.toml`. These are private source snapshots. Both require local build inputs.
 
-| Target | Version and scope |
-|---|---|
-| Paired four-core CPU comparison | Linux x86-64, 1.0.0-alpha.5.standalone.1. The separate GNINA 1.3.3 comparator used 32/132. |
-| MN5 generator experiment | Linux CUDA, revision 1 and the seeded benchmark variant. Historical Hop used KITE-GA. Later profile names can select different generators. |
-| Integrated Apex+ | Separate KITE2 launcher, model weights and runtime. KITE2 used the H100 and the three CNNs ran on the CPU. |
-| Current packaging tests | Windows x64 and Linux x86-64, 1.0.0-alpha.5.standalone.4. A cross-platform example verifies packaging only. |
+| Study component | Source at tag | How to reproduce the intended path |
+| --- | --- | --- |
+| Standard Apex | [apex-v1.0.0-alpha.5.standalone.1](https://github.com/zduzgun/kite-apex/tree/apex-v1.0.0-alpha.5.standalone.1) | See the [build guide](https://github.com/zduzgun/kite-apex/blob/apex-v1.0.0-alpha.5.standalone.1/README.md) for the default and additional seeds. Use the [matrix variant](https://github.com/zduzgun/kite-apex/blob/apex-v1.0.0-alpha.5.standalone.1/replay/README.md) for the prepared-input executable used in fallback. |
+| Apex+ V7 | [apex-plus-v1.0.0-rc.3.v6control.4](https://github.com/zduzgun/kite-apex/tree/apex-plus-v1.0.0-rc.3.v6control.4) | [Restore the source](https://github.com/zduzgun/kite-apex/blob/apex-plus-v1.0.0-rc.3.v6control.4/README.md) with the four verified inputs. The control calls external KITE2 and uses a specific standard executable on two validated failure paths. |
+
+Both tags include `audit/verify.py` and a license review. [Standard terms](https://github.com/zduzgun/kite-apex/blob/apex-v1.0.0-alpha.5.standalone.1/audit/REVIEW.md) and [control terms](https://github.com/zduzgun/kite-apex/blob/apex-plus-v1.0.0-rc.3.v6control.4/audit/REVIEW.md) differ. Keep the repository private pending review of the legacy control preparation code and third-party rights. Changing repository visibility would also expose the tags.
+
+[Study data and analysis](https://github.com/zduzgun/kite-apex-benchmark) · [V7 measurements](https://doi.org/10.5281/zenodo.25524837) · [Executable digests](https://github.com/zduzgun/kite-apex-benchmark/blob/main/V7-versions.json)
 
 First-party KITE Apex software in this repository is licensed under the [Apache License, Version 2.0](LICENSE) (`Apache-2.0`), permitting academic and commercial use without a separate commercial agreement. Adapted third-party components (`Meeko` and Windows `glibc`/`fdlibm` math under `LGPL-2.1`; see [`RELINKING.md`](RELINKING.md)), external `GNINA` ONNX models and `RDKit` `MMFF94` data ([`MODELS.md`](MODELS.md)), and `KITE` trademarks ([`TRADEMARK_POLICY.md`](TRADEMARK_POLICY.md)) follow their respective terms.
 
