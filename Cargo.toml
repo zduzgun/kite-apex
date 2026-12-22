@@ -1,6 +1,6 @@
 [package]
 name = "kite3-product"
-version = "1.0.0-alpha.4"
+version = "1.0.0-alpha.5.standalone.1"
 edition = "2021"
 license = "Apache-2.0"
 publish = false
@@ -31,6 +31,7 @@ libloading = { version = "=0.8.9", optional = true }
 libc = "=0.2.191"
 
 [features]
+standalone-cpu = ["embedded-cnn", "apex_ga/standalone-mmff94"]
 benchmark-controls = ["embedded-cnn"]
 embedded-cnn = ["dep:anyhow", "dep:apex_ga", "dep:apex_vina", "dep:gnina_cpu", "dep:kite3-voxel", "dep:kite3_pdb_typing", "dep:kite3_sdf_typing", "dep:tract-onnx", "dep:rayon", "dep:sha2"]
 cuda-cnn = ["embedded-cnn", "dep:ort", "dep:libloading"]

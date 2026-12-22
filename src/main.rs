@@ -22,6 +22,7 @@ mod citations;
 mod complex;
 #[cfg(feature = "embedded-cnn")]
 mod progress;
+mod licenses;
 mod parity;
 #[cfg(any(feature = "embedded-cnn", test))]
 mod resources;
@@ -45,6 +46,8 @@ const HELP: &str = "KITE3 research release candidate
       Compare fixed-pose scores and Top1 selections in two JSON score sets.
   kite profiles
       List the pose generators used by each docking mode.
+  kite licenses [--full]
+      Show bundled license and attribution notices.
 ";
 
 fn welcome() {
@@ -119,6 +122,14 @@ fn run(args: Vec<std::ffi::OsString>) -> Result<bool, String> {
         (None, []) => welcome(),
         (Some("-h" | "--help" | "help"), [_]) => help(),
         (Some("-V" | "--version"), [_]) => println!("kite3-product {}", env!("CARGO_PKG_VERSION")),
+        (Some("licenses"), [_]) => licenses::show(false).map_err(|error| error.to_string())?,
+        (Some("licenses"), [_, flag]) if flag == "--full" => {
+            licenses::show(true).map_err(|error| error.to_string())?;
+        }
+        (Some("licenses"), [_, flag]) if flag == "-h" || flag == "--help" => {
+            println!("Usage: kite licenses [--full]");
+        }
+        (Some("licenses"), _) => return Err("usage: kite licenses [--full]".into()),
         (Some("profiles"), [_]) => {
             for profile in profile::Profile::ALL {
                 println!("{:<6} {:<26} {}", profile.name(), profile.label(), profile.engines().join(" + "));

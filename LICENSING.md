@@ -1,5 +1,7 @@
 # KITE Apex licensing
 
+The local 1.0.0-alpha.5.standalone.1 CPU prototype applies the standalone patch to the alpha.5 source archive and embeds three GNINA ONNX models and the RDKit-derived MMFF94 data. Their redistribution basis remains unconfirmed. See NOTICE, PROVENANCE.md and RELINKING.md for this build. The version-specific entries below document earlier packages.
+
 The original KITE Apex software, including the original KITE3 and KITE-GA code, is licensed under the Apache License, Version 2.0, where the KITE contributors hold the rights to grant that license. Third-party code and data retain their applicable licenses, copyright notices and attribution. Check the notices and source provenance for the specific version and platform you use. [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
 
 ## Third-party software

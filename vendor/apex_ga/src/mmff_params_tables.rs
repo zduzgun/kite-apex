@@ -1,4 +1,4 @@
-//! External parameter data for the pinned RDKit MMFF94 release.
+//! Validated parameter data for the pinned RDKit MMFF94 release.
 
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -32,11 +32,30 @@ pub(crate) struct Tables {
     pub(super) torsions: Vec<TorsionRecord>,
 }
 
+fn parse_tables(data: &[u8], source: &str) -> Result<Tables, String> {
+    let actual = format!("{:x}", Sha256::digest(data));
+    if actual != EXPECTED_SHA256 {
+        return Err(format!(
+            "MMFF94 data SHA-256 mismatch for {source}. Expected {EXPECTED_SHA256}, got {actual}."
+        ));
+    }
+    serde_json::from_slice(data).map_err(|error| format!("Invalid MMFF94 data at {source}: {error}"))
+}
+
 pub(crate) fn load() -> Result<&'static Tables, String> {
     if let Some(tables) = TABLES.get() {
         return Ok(tables);
     }
-    let path = match std::env::var_os("KITE_MMFF94_DATA").filter(|value| !value.is_empty()) {
+
+    let override_file = std::env::var_os("KITE_MMFF94_DATA").filter(|value| !value.is_empty());
+    #[cfg(feature = "standalone-mmff94")]
+    if override_file.is_none() {
+        let data = include_bytes!(concat!(env!("KITE_EMBEDDED_DATA_DIR"), "/mmff94-rdkit-2025.09.4.json"));
+        let tables = parse_tables(data, "embedded MMFF94")?;
+        return Ok(TABLES.get_or_init(|| tables));
+    }
+
+    let path = match override_file {
         Some(path) => PathBuf::from(path),
         None => std::env::current_exe()
             .map_err(|error| format!("Cannot find the KITE executable directory: {error}"))?
@@ -49,14 +68,6 @@ pub(crate) fn load() -> Result<&'static Tables, String> {
             path.display()
         )
     })?;
-    let actual = format!("{:x}", Sha256::digest(&data));
-    if actual != EXPECTED_SHA256 {
-        return Err(format!(
-            "MMFF94 data SHA-256 mismatch for {}. Expected {EXPECTED_SHA256}, got {actual}.",
-            path.display()
-        ));
-    }
-    let tables = serde_json::from_slice(&data)
-        .map_err(|error| format!("Invalid MMFF94 data at {}: {error}", path.display()))?;
+    let tables = parse_tables(&data, &path.display().to_string())?;
     Ok(TABLES.get_or_init(|| tables))
 }

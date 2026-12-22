@@ -412,7 +412,7 @@ dependencies = [
 
 [[package]]
 name = "kite3-product"
-version = "1.0.0-alpha.4"
+version = "1.0.0-alpha.5.standalone.1"
 dependencies = [
  "anyhow",
  "apex_ga",

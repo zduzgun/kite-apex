@@ -1,4 +1,4 @@
-KITE Apex 1.0.0-alpha.5
+KITE Apex 1.0.0-alpha.5.standalone.1
 Copyright 2026 KITE contributors.
 
 The original KITE portions are available under Apache-2.0. All vendor
@@ -26,3 +26,9 @@ is preserved.
 The expm1 polynomial ordering was modified by Naohiko Shimizu/Tokai
 University, Japan, 1997/08/25. Fused operations below follow glibc's
 x86-64 FMA implementation as selected on the Linux reference CPU.
+
+Local standalone CPU prototype
+The standalone-cpu build embeds the three GNINA v1.3.3 ONNX files and the
+RDKit-derived MMFF94 parameter data for internal evaluation. The base source
+archive and standalone patch contain no model weights or MMFF94 table data.
+The redistribution basis for these embedded data remains unconfirmed.
