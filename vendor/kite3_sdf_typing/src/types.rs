@@ -98,7 +98,7 @@ pub fn xs_radius(z: u8) -> f32 {
 
 /// Combined (receptor 0..13 + ligand 14..27) channel of a non-hydrogen ligand atom.
 ///
-/// * `aromatic`: aromatic flag of the atom (only used for carbon)
+/// * `aromatic`: OpenBabel aromatic flag of the atom (only used for carbon)
 /// * `bonded_to_hd`: some neighbour is a polar hydrogen (smina `adjust_smina_type` donor rule for N and O)
 /// * `bonded_to_hetero`: some neighbour is a heteroatom (smina hydrophobic-carbon rule)
 pub fn ligand_channel(z: u8, aromatic: bool, bonded_to_hd: bool, bonded_to_hetero: bool) -> usize {

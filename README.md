@@ -1,226 +1,65 @@
-![A child flying a kite against a dark background.](assets/readme/kite-apex-cover.png)
+# KITE Apex+ · V7 measured control
 
-# KITE Apex
+**Private research source · `1.0.0-rc.3.v6control.4` · Linux x86-64**
 
-Known-pocket protein–ligand docking with pooled pose search and three-model CNN ranking.
+This is the control used for the V7 known-pocket evaluation. It retains the historical preparation path for accepted KITE2 poses. The tag contains the study code and a deterministic source restoration tool. Read the [license review](audit/REVIEW.md) before reuse. Some preparation routines require further review. Keep this source private.
 
-## F_Bench study versions
+[Standard Apex tag](https://github.com/zduzgun/kite-apex/tree/apex-v1.0.0-alpha.5.standalone.1) · [Measured digests](audit/versions.json) · [Protocol and outcomes](https://github.com/zduzgun/kite-apex-benchmark/blob/main/V7-protocol.md)
 
-The public [benchmark repository](https://github.com/zduzgun/kite-apex-benchmark) hosts the [numerical release](https://github.com/zduzgun/kite-apex-benchmark/releases/tag/v2026.12.13) and independent analysis scripts for *Complementary Pose Sampling and Ranking in Protein–Ligand Docking with KITE Apex and Apex+*. Zenodo DOI 10.5281/zenodo.25160840 is reserved for the companion data deposit and remains inactive until publication.
+## What ran
 
-| Target | Version and scope |
-|---|---|
-| Paired four-core CPU comparison | Linux x86-64, 1.0.0-alpha.5.standalone.1. The separate GNINA 1.3.3 comparator used 32/132. |
-| MN5 generator experiment | Linux CUDA, revision 1 and the seeded benchmark variant. Historical Hop used KITE-GA. Later profile names can select different generators. |
-| Integrated Apex+ | Separate KITE2 launcher, model weights and runtime. KITE2 used the H100 and the three CNNs ran on the CPU. |
-| Current packaging tests | Windows x64 and Linux x86-64, 1.0.0-alpha.5.standalone.4. A cross-platform example verifies packaging only. |
+[KITE2 handling](src/kite2_support.rs) checks the actual child status and report. [Docking control](src/dock.rs) combines accepted poses with the four built-in generators and ranks the pool by three CNNs. An empty valid sample (`E_NO_VALID_SAMPLE`, exit 3 with zero valid samples) or a residue-numbering failure (`E_RES_NUMBERING`, exit 2) invokes the pinned standard executable. The seed, structured status, exit codes and reported exported count must agree. Unrecognized failures propagate. The previously archived `replay/plus` code predates this decision.
 
-First-party KITE Apex software in this repository is licensed under the [Apache License, Version 2.0](LICENSE) (`Apache-2.0`), permitting academic and commercial use without a separate commercial agreement. Adapted third-party components (`Meeko` and Windows `glibc`/`fdlibm` math under `LGPL-2.1`; see [`RELINKING.md`](RELINKING.md)), external `GNINA` ONNX models and `RDKit` `MMFF94` data ([`MODELS.md`](MODELS.md)), and `KITE` trademarks ([`TRADEMARK_POLICY.md`](TRADEMARK_POLICY.md)) follow their respective terms.
+The separate prepared-input `kite-apex` executable must be adjacent to `kite-control`. Its exact SHA-256 begins `139af44c` and the code verifies the entire digest. The standard source tag includes its [matrix recipe](https://github.com/zduzgun/kite-apex/blob/apex-v1.0.0-alpha.5.standalone.1/replay/README.md). A different binary reporting the same package version can fail that check. The measured run used an external KITE2 Linux launcher with SHA-256 `d851ae201903d69ac8ca7b849c20129dbd7d9873e17dfad04eef3e71ace944c2`.
 
-## Historical installation guide
+## Restore the exact study sources
 
-This guide covers **1.0.0-alpha.4** for Windows and Linux x86-64. The Linux verification used Ubuntu 24.04 WSL. Keep the executable and preparation tools from the same release. Use `config.txt` or JSON for the pocket.
-
-[Setup](#prepare-the-local-files-once) · [First run](#first-run) · [Inputs](#input-files) · [Batch](#run-a-cpu-batch) · [Licensing](#licensing-and-attribution) · [Build from source](docs/BUILD.md) · [Release status](docs/releases/ALPHA.4.md)
-
-Verify the package archive against its `SHA256SUMS`, then extract it. Keep the executable and `tools/` together. On Linux run `chmod +x ./kite` if extraction drops the executable bit.
-
-## Prepare the local files once
-
-Every profile uses KITE-GA and the three-model CNN ensemble. Prepare the files for Hop, Cruise, Soar or Apex before your first docking run.
-
-1. Obtain the pinned RDKit parameter source and the three GNINA TorchScript files under the terms applicable to your use. Save the RDKit input as `Params.cpp`. Save the GNINA inputs in `input-models` using the local names in the table below. [RDKit Release_2025_09_4 Params.cpp](https://raw.githubusercontent.com/rdkit/rdkit/Release_2025_09_4/Code/ForceField/MMFF/Params.cpp)
-2. Create the `models` folder beside the executable and run the MMFF94 converter with Python 3. The pinned input SHA-256 is `91af3ffd45515712bb787d2c14c4a1c890367fc15e1a71b1d1782a60a0e34b7f`. The generated JSON SHA-256 is `f549dac8d5b20d2358beee200139b074f669bc24c494c3ecdd86996b6b48d29f`.
-3. Run the model converter in a Python environment with NumPy and PyTorch. The reference conversion used PyTorch `2.14.1+cu130` on CPU. You can convert on the reference Linux environment and use the same output bytes on Windows. Check all three ONNX hashes against the table below before moving the files into the runtime's `models` folder. The converters check their source hashes. KITE rejects generated files whose hashes differ from the reference. [Official PyTorch cu130 wheel index](https://download.pytorch.org/whl/cu130/torch/)
-
-**PowerShell**
-
-```powershell
-New-Item -ItemType Directory -Path .\models -Force
-python .\tools\prepare_mmff94_data.py .\Params.cpp .\models\mmff94-rdkit-2025.09.4.json
-python .\tools\export_onnx_logits.py .\input-models .\models
-Get-FileHash -Algorithm SHA256 -Path .\models\*.onnx
-.\kite.exe doctor --device cpu
-```
-
-**Linux**
+1. Obtain the three authorized GNINA v1.3.3 inputs and [prepare them locally](MODELS.md). Use the pinned RDKit source described in the [review](audit/REVIEW.md). If the four prepared inputs are already available, skip the conversion commands.
+2. From the checkout root, use a new directory outside the checkout. `restore.py` requires the exact input digests. It generates the historical Rust table from the parameter JSON and reconstructs all 192 files, including the historical README, under `strict`. Follow this guide for V7. The historical README describes an earlier build.
+3. Keep the restored tree and embedded-data binary local. [CONTROL.sha256](CONTROL.sha256) records the original files. The complete tarball and generated data are excluded from Git.
 
 ```bash
+set -eu
 mkdir -p models
-python3 tools/prepare_mmff94_data.py Params.cpp models/mmff94-rdkit-2025.09.4.json
 python3 tools/export_onnx_logits.py input-models models
-sha256sum models/*.onnx
-./kite doctor --device cpu
+python3 tools/prepare_mmff94_data.py Params.cpp models/mmff94-rdkit-2025.09.4.json
 ```
-
-`doctor` runs inference with all three CNNs on a synthetic grid. Its success confirms CPU CNN availability. The MMFF94 file is checked before docking starts. The runtime needs the prepared files for subsequent docking runs. Python is used during preparation.
-
-| Upstream TorchScript | Local input name | TorchScript SHA-256 | Required ONNX SHA-256 |
-| --- | --- | --- | --- |
-| [dense_1.3.pt](https://github.com/gnina/gnina/blob/6fe1ce2bb9c35c8067de9f49bb9169857dfbad70/gninasrc/lib/models/dense_1.3.pt) | dense_1_3.pt | 2fc61b1f75d5d79b0874d3f3fdb15c7eb2806e09e22f22d83b4f38ec6787d7b3 | ab730f132c61cf762945305af797b019eaa7af073202f3ea6c329ad0a6f1e6b1 |
-| [dense_1.3_PT_KD_3.pt](https://github.com/gnina/gnina/blob/6fe1ce2bb9c35c8067de9f49bb9169857dfbad70/gninasrc/lib/models/dense_1.3_PT_KD_3.pt) | dense_1_3_PT_KD_3.pt | 87480e37828480b4c0a3eda41d5ca82e9a8f9e3ad48cbbfe83807f67a6046bc7 | eec7cc4ae2c9634b7e84fd79d80f8f539e8cff4ddb1f5980009a26407a380209 |
-| [crossdock_default2018_KD_4.pt](https://github.com/gnina/gnina/blob/6fe1ce2bb9c35c8067de9f49bb9169857dfbad70/gninasrc/lib/models/crossdock_default2018_KD_4.pt) | crossdock_default2018_KD_4.pt | 9f125b93875c78540558d9909e961e0dce1a38ff35feda5cdf3bb4e09686f68e | 0fe69f43804d915df36d705808ee5960f92d12d7d147e5d421ed7599063a77c0 |
-
-Use `KITE_CNN_MODEL_DIR` to point to an alternate absolute models directory and `KITE_MMFF94_DATA` for an alternate absolute MMFF94 JSON path. The default directory for both is `models/` beside the executable.
-
-## First run
-
-### 8A9O / coenzyme A
-
-[Open the 20-example 3D gallery](https://zduzgun.github.io/kite-apex/) · [ChimeraX session](examples/viewers/8a9o-apex-interactive.cxs?raw=true)
-
-The gallery opens on 8A9O (coenzyme A). The 20 selected Alpha.3 Apex runs cover distinct ligand families, each with a Top1 RMSD below 2 Å. The list identifies each ligand by name and PDB entry. Drag to rotate, then scroll or pinch to zoom. **Binding pocket** shows both ligand poses and the residues within 4 Å of either pose. Select a residue to see its minimum heavy-atom distance. Use the layer controls to toggle the crystal ligand (blue) and the Apex Top1 pose (orange).
-
-This selected known-pocket example has **18 rotatable bonds** and 48 heavy atoms in the ligand. Alpha.3 Apex CPU ranked **169 poses**. The first-ranked pose and the best pose in the full pool both had **0.807 Å** heavy-atom RMSD to deposited COA A201 and the Top1 pose passed **22/22 PoseBusters checks**. The SDF, score CSV and Top1 PDB were byte-identical on Windows x86-64 and Ubuntu 24.04 WSL x86-64. [Experimental structure PDB 8A9O](https://www.rcsb.org/structure/8A9O) · [RMSD method](https://www.rdkit.org/docs/source/rdkit.Chem.rdMolAlign.html#rdkit.Chem.rdMolAlign.CalcRMS)
-
-After [preparing the local files](#prepare-the-local-files-once), extract the [8A9O example ZIP](examples/archives/KITE-Apex-example-8A9O.zip) alongside the executable. The ZIP includes the receptor, ligand, both pocket formats and their checksums under `examples/8a9o/`. Run from the executable directory and use a new output path for each run.
-
-<details open>
-<summary><strong>Windows PowerShell</strong></summary>
-
-```powershell
-.\kite.exe doctor --device cpu
-$env:RAYON_NUM_THREADS = "4"
-.\kite.exe dock --mode apex --device cpu --resources 100 --output-poses all examples\8a9o\receptor.pdb examples\8a9o\ligand.sdf examples\8a9o\config.txt 8a9o-results
-```
-
-</details>
-
-<details>
-<summary><strong>Linux</strong></summary>
 
 ```bash
-./kite doctor --device cpu
-RAYON_NUM_THREADS=4 ./kite dock --mode apex --device cpu --resources 100 --output-poses all examples/8a9o/receptor.pdb examples/8a9o/ligand.sdf examples/8a9o/config.txt 8a9o-results
+set -eu
+work=$(mktemp -d "$HOME/kite-control.XXXXXXXX")
+python3 audit/verify.py --models models
+python3 restore.py models "$work/strict"
+(cd "$work/strict" && sha256sum -c "$OLDPWD/CONTROL.sha256")
 ```
 
-</details>
+## Historical build and use
 
-Open `8a9o-results/results.csv` for the ranked scores and `8a9o-results/complex_top1.pdb` for the binding pose in its receptor. The [5V8O Hop example](docs/guide/QUICKSTART.md#2-run-the-example) is available for a shorter installation check.
-
-## Input files
-
-| Argument | What to supply |
-| --- | --- |
-| `receptor.pdb` | The receptor structure in PDB format, in the coordinate frame of the intended binding pocket. |
-| `ligand.sdf` | One 3D ligand record containing heavy atoms. Remove explicit hydrogens before passing it to `dock`. |
-| `config.txt` or `box.json` | The center and full side lengths of the known pocket box, in Å. |
-| `results/new-run` | A new output directory. Choose a different directory on each run. |
-
-Example pocket used with 5V8O:
-
-```json
-{
-  "center_A": [44.204, 3.964, -19.684],
-  "size_A": [20, 20, 20]
-}
-```
-
-Alpha.4 accepts both formats. In a UTF-8 `config.txt`, use one `name = value` per line with `center_x`, `center_y`, `center_z`, `size_x`, `size_y` and `size_z`. All values use Å. Side lengths must be positive. Blank lines and `#` comments are allowed.
-
-**Equivalent 5V8O pocket in TXT**
-
-```text
-center_x = 44.204
-center_y = 3.964
-center_z = -19.684
-size_x = 20
-size_y = 20
-size_z = 20
-```
-
-## Choose a profile
-
-| Profile | Pose generators |
-| --- | --- |
-| **Hop** | KITE-GA |
-| **Cruise** (default) | QVina2 and KITE-GA |
-| **Soar** | QVina2, GNINA and KITE-GA |
-| **Apex** | KITE3, QVina2, GNINA and KITE-GA |
-
-## Docking options
-
-**Windows PowerShell**
-
-```powershell
-.\kite.exe dock --mode cruise --device cpu receptor.pdb ligand.sdf config.txt results-cruise
-```
-
-**Linux**
+The measured control used Rust 1.99.1, the Linux GNU glibc 2.35 target, a Zig C compiler wrapper and cached Cargo dependencies. Output digests can depend on the compiler, paths and linker. The primary code is in `src/` and `vendor/`. The restored tree supplies the local inputs required by the historical build. The preparation scripts are helpers from the standard tag. Keep this checkout outside the build directory.
 
 ```bash
-./kite dock --mode cruise --device cpu receptor.pdb ligand.sdf config.txt results-cruise
+export CC_x86_64_unknown_linux_gnu="$PWD/tools/build/zig-linux-cc.sh"
+export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER="$CC_x86_64_unknown_linux_gnu"
+export CARGO_TARGET_DIR="$work/target"
+(cd "$work/strict" && cargo build --release --offline --locked --features cuda-cnn,benchmark-controls)
+mkdir "$work/bin"
+cp "$CARGO_TARGET_DIR/release/kite3" "$work/bin/kite-control"
 ```
 
-| Option | Behavior |
-| --- | --- |
-| `--mode hop\|cruise\|soar\|apex` | Selects the pose generators. Cruise is the default. See the [profile table](#choose-a-profile). |
-| `--output-poses N\|all` | Exports up to ten ranked poses by default. Set a number or `all` to inspect the full ranked pool. |
-| `--device cpu\|auto\|cuda` | Sets the final CNN backend. Use `cpu` for the reference workflow. `auto` can fall back to CPU. CUDA needs a compatible driver and user-supplied ONNX Runtime. |
-| `--resources 60\|80\|100` | Sets the CPU worker budget as a percentage of the available CPUs. The default is 80. |
-
-Use `profiles` to list the engines and `dock --help` to see the options for your executable. The optional calibration and prepared PDBQT flags are described by `calibrate --help` and `dock --help`.
-
-## Read the results
-
-| File | How to use it |
-| --- | --- |
-| `results.csv` | Inspect ranks, source engine, CNN pose scores and predicted affinity estimates. |
-| `poses.sdf` | Open the exported ligand poses in a molecule viewer. |
-| `complex_top1.pdb` | Visualize the highest-ranked pose in its receptor. |
-| `run.json` | Record the settings, pose counts and ranked results for reproducibility. |
-| `pocket.json` | Records the numeric pocket when the input was TXT. |
-| `results.txt` and `CITATIONS.txt` | Read the terminal-style summary and the software and methods citations. |
-
-Ranking uses the **mean pose score across the three CNNs**. Predicted CNN affinity is reported separately in pK units. Keep the version, input files, profile and backend with the run record. Use `--output-poses all` when you need to inspect every pose in the ranked pool.
-
-## Run a CPU batch
-
-Save a UTF-8 JSON manifest with one entry per ligand. Paths are resolved relative to the manifest. Give each job a unique ID.
-
-```json
-[
-  {"id": "ligand-a", "receptor": "receptor.pdb", "ligand": "ligands/a.sdf", "box_json": "config.txt"},
-  {"id": "ligand-b", "receptor": "receptor.pdb", "ligand": "ligands/b.sdf", "box_json": "config.txt"}
-]
-```
-
-**Windows PowerShell**
-
-```powershell
-.\kite.exe batch --mode apex jobs.json batch-results
-```
-
-**Linux**
+Place the measured `kite-apex` and the verified `models/` directory next to `kite-control`. When checking the archived pair, run `python3 audit/verify.py --models models --bin-dir "$work/bin"`. The study used a GPU for KITE2 and CPU for the three CNNs. Supply `K2` as an absolute path to the external launcher. From one prepared case directory, choose an unused output path.
 
 ```bash
-./kite batch --mode apex jobs.json batch-results
+export KITE3_BENCH_SEED=20261202 RAYON_NUM_THREADS=20
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+unset KITE3_BENCH_ENGINES KITE3_BENCH_POOL_ONLY
+"$work/bin/kite-control" dock --mode apex+ --kite2 "$K2" --device cpu --resources 100 \
+  --output-poses all --vina-pdbqt receptor.pdbqt query.pdbqt \
+  --ga-receptor-pdbqt receptor.pdbqt --reference-ligands gnina.sdf ga.sdf \
+  receptor.pdb query.sdf config.txt control-output
 ```
 
-The native batch command uses CPU and schedules up to four concurrent jobs with up to four CPU workers each, subject to available CPUs. Leave `--jobs` unset to use the detected budget. Each case writes its own directory. Check `batch_summary.json` and `logs/` for unsuccessful cases. The manifest key remains `box_json` for compatibility and accepts either format.
+The study used seeds 20261201, 20261202 and 20261203. The [data record](https://doi.org/10.5281/zenodo.25524837) contains the benchmark outcomes. Software, model data and prepared cases have separate distribution conditions.
 
-## Troubleshooting
+## Notices
 
-| Symptom | What to check |
-| --- | --- |
-| `Cannot read CNN model` | Verify the three exact filenames and `models/` or `KITE_CNN_MODEL_DIR`. |
-| `CNN model SHA-256 mismatch` | Compare all three hashes with the expected hashes above. Recreate the files in the reference conversion environment if needed. |
-| `Cannot read MMFF94 data` | Check the parameter JSON path. `doctor` can pass while this file is missing. |
-| `MMFF94 data SHA-256 mismatch` | Regenerate the parameter JSON from the pinned `Params.cpp`. |
-| Heavy-atom SDF error | Export one 3D ligand record with explicit hydrogens removed. |
-| Box parse error | Use six numeric TXT fields or JSON arrays `center_A` and `size_A` with three values each. Side lengths must be positive. |
-| Output directory already exists | Choose a fresh directory and keep the existing run for comparison. |
-| Windows blocks a PowerShell script | The documented single-run command invokes `kite.exe` directly from PowerShell. The internal rc.2 one-click example uses its `BASLAT.cmd` entry point. |
-| CUDA or runtime load error | Retry with `--device cpu` to confirm the candidate works. [ONNX Runtime CUDA requirements](https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html) |
-
-## Release notes
-
-Alpha.3 reproduced Alpha.2 on all 20 DEV20 cases, with 2,782 ranked poses per platform. The local RC24-based rc.2 reproduced RC24 with 2,774 ranked poses per platform and accepts `config.txt`. Apex+ is a separate experimental Linux configuration using KITE2 as a pose provider.
-
-## Licensing and attribution
-
-Original KITE code is Apache-2.0 where contributors hold the rights. Third-party terms apply to the adapted code, models and data. The Alpha.3 Rust GNINA search port runs without Open Babel. GNINA documents an Apache option with source conditions and a GPL route for its Open Babel build. Meeko adaptations on both platforms and GNU libc-derived math on Windows retain the applicable LGPL notices and rebuild terms. Alpha.3 requires locally prepared MMFF94 data and GNINA weights. The wwPDB provides the original experimental structures under CC0 1.0. Credit the PDB depositors when using them. [License and third-party terms](LICENSING.md) · [Notices](NOTICE) · [Source provenance](PROVENANCE.md) · [LGPL rebuild instructions](RELINKING.md) · [wwPDB usage policy](https://www.wwpdb.org/about/usage-policies)
-
-## Acknowledgments
-
-We thank the [AutoDock Vina](https://github.com/ccsb-scripps/AutoDock-Vina), [QuickVina 2](https://github.com/QVina/qvina), [GNINA](https://github.com/gnina/gnina), [Meeko](https://github.com/forlilab/Meeko), [RDKit](https://github.com/rdkit/rdkit), [tract](https://github.com/sonos/tract), [PoseBusters](https://github.com/maabuu/posebusters), and [Boltz-2](https://github.com/jwohlwend/boltz) teams for making their open-source docking engines, neural scoring models, and chemical perception tools available to the community. We also thank the [wwPDB](https://www.wwpdb.org) and [ChEMBL](https://www.ebi.ac.uk/chembl/) teams for maintaining open structural and bioactivity archives, and the Barcelona Supercomputing Center (BSC-CNS, MareNostrum 5) and TÜBİTAK ULAKBİM (TRUBA) for high-performance computing resources.
+Read [NOTICE](NOTICE) and the [component review](audit/REVIEW.md). Original KITE code follows the [project license](LICENSE). Third-party code retains its own conditions. The archive preserves the old Cargo manifests, which are not a clearance of all components for public redistribution.

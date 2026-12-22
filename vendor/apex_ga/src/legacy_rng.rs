@@ -1,6 +1,4 @@
 //! NumPy SeedSequence (Melissa E. O'Neill's seed sequence) and Numba's legacy MT19937 draws.
-//! SeedSequence portions Copyright (c) 2015 Melissa E. O'Neill and Copyright (c) 2019 NumPy Developers.
-//! Those portions are MIT licensed and adapted to Rust. See LICENSE-NUMPY-SEEDSEQUENCE.txt.
 use crate::mt19937::BoostMt19937;
 
 const INIT_A: u32 = 0x43b0d7e5;

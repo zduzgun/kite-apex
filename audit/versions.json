@@ -1,0 +1,22 @@
+{
+  "scope": "Historical Linux x86_64 digests. Model and parameter data are external to both source tags.",
+  "suite_source": "9ddb76478dd7c81aa4b8b3696f5965f2bc52c08e",
+  "control_source_sha256": "32d246b55f1cc8f42d2894f74449fd9b57b439531015526cfb672c3f43011076",
+  "standard_version": "1.0.0-alpha.5.standalone.1",
+  "plus_version": "1.0.0-rc.3.v6control.4",
+  "standalone": "1be91df34da8154bd627d11150c7428b62c9995bbba5603fedd777800a1ba93d",
+  "benchmark_controls": "0b9e325037b01a2ec4cc4bdc412eb29c6afef06cc0821d314bae8f20c8c1dd2f",
+  "mn5": {
+    "kite-apex": "139af44c84ad1cd992c992a2b7ed8af5e73d3ec079be5c118efe101c3be30216",
+    "kite-control": "bf3a86c5dc29e9f2ae65a1f8dde275d457cf4bb88074a7188e22ceb5f057e1af"
+  },
+  "seeds": [
+    20261201,
+    20261202,
+    20261203
+  ],
+  "fallback_on": [
+    "E_NO_VALID_SAMPLE",
+    "E_RES_NUMBERING"
+  ]
+}

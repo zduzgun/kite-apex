@@ -1,6 +1,5 @@
 //! Same-input checks of the bit-faithful Kabsch step against the original Numba `two_pass_nb` and `np.linalg.svd`.
 //! The expected values in `fixtures/mod.rs` are raw bit patterns produced by `ga_make_fixture.py`.
-//! Set KITE_KABSCH_STRICT=1 to require exact two-pass parity with that reference environment.
 mod fixtures;
 
 use apex_ga::decode::two_pass;
@@ -32,30 +31,16 @@ fn svd3_equals_numpy_lapack_bit_for_bit() {
     }
 }
 
-// The transform combines several floating-point reductions. Keep the absolute
-// tolerance close to roundoff for these fixture coordinates, including near zero.
-fn assert_transform_component(actual: f64, reference_bits: u64, strict: bool, label: &str) {
-    if strict {
-        assert_eq!(bits(actual), reference_bits, "{label}");
-    } else {
-        const ABS_TOLERANCE: f64 = 3e-14;
-        let reference = f64::from_bits(reference_bits);
-        assert!((actual - reference).abs() <= ABS_TOLERANCE,
-                "{label}: actual {actual:.17e}, reference {reference:.17e}");
-    }
-}
-
 #[test]
-fn two_pass_kabsch_matches_numba() {
-    let strict = std::env::var("KITE_KABSCH_STRICT").as_deref() == Ok("1");
+fn two_pass_kabsch_equals_numba_bit_for_bit() {
     for (case, (p, q, r, t, used)) in KABSCH_CASES.iter().enumerate() {
         let (rr, tt, n_used) = two_pass(&points(p), &points(q));
         assert_eq!(n_used, *used, "case {case}: pairs used");
         for i in 0..9 {
-            assert_transform_component(rr[i / 3][i % 3], r[i], strict, &format!("case {case}: R[{}][{}]", i / 3, i % 3));
+            assert_eq!(bits(rr[i / 3][i % 3]), r[i], "case {case}: R[{}][{}]", i / 3, i % 3);
         }
         for i in 0..3 {
-            assert_transform_component(tt[i], t[i], strict, &format!("case {case}: t[{i}]"));
+            assert_eq!(bits(tt[i]), t[i], "case {case}: t[{i}]");
         }
     }
 }

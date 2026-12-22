@@ -3,7 +3,7 @@
 //! Maps raw PDB receptor records (`ATOM` and `HETATM`) to the 14 canonical
 //! `defaultGninaReceptorTyper` channels (`0..=13`) and AutoDock4/X-Score van der Waals
 //! radii (`xs_radius`), reproducing `GNINA v1.3.3`'s internal receptor pipeline:
-//! `PDB read -> ARG NH1 formal-charge fix -> AddHydrogens(true) -> PDBQT ->`
+//! `OpenBabel PDB read -> ARG NH1 formal-charge fix -> AddHydrogens(true) -> PDBQT ->`
 //! `parse_receptor_pdbqt -> model::assign_bonds -> model::assign_types -> make_coordset`.
 
 use std::collections::HashMap;
@@ -119,10 +119,10 @@ pub fn type_receptor_pdb(pdb: &str) -> Result<Vec<TypedAtom>, String> {
             continue;
         }
         let (channel, radius) = classify_heavy_atom(
+            i,
             atom,
             &raw_atoms,
             &adj[i],
-            &adj,
             aromatic_c[i],
             res_has_explicit_h[atom.res_idx],
         );
@@ -137,7 +137,7 @@ pub fn type_receptor_pdb(pdb: &str) -> Result<Vec<TypedAtom>, String> {
 }
 
 /// Types a prepared receptor PDBQT the way `GNINA v1.3.3` reads it when it is given `--receptor *.pdbqt`:
-/// the AutoDock4 type of every atom comes from the file (without chemical perception or residue templates),
+/// the AutoDock4 type of every atom comes from the file (no OpenBabel perception, no residue templates),
 /// bonds come from `model::assign_bonds`, a nitrogen or oxygen is a donor when it is bonded to a polar
 /// hydrogen (`HD`) and a carbon is non-hydrophobic when it is bonded to a heteroatom. Hydrogens are
 /// used for perception and left out of the result, as in `make_coordset(..., is_ligand = false)`.
@@ -365,7 +365,7 @@ fn parse_pdb_atoms(pdb: &str) -> Result<Vec<RawAtom>, String> {
 
         let formal_charge = parse_formal_charge(chg_col, elem_col);
         let Some(elem) = resolve_element(elem_col, atom_name_raw, &res_name, is_hetatm) else {
-            // Unknown/lone-pair pseudo-atoms (e.g. LP/EP/X) are ignored by the reference PDBQT preparation.
+            // Unknown/lone-pair pseudo-atoms (e.g. LP/EP/X) are ignored by OpenBabel/smina.
             continue;
         };
 
@@ -932,10 +932,10 @@ fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
 }
 
 fn classify_heavy_atom(
+    _idx: usize,
     atom: &RawAtom,
     atoms: &[RawAtom],
     nbrs: &[usize],
-    adj: &[Vec<usize>],
     is_aromatic_c: bool,
     res_has_explicit_h: bool,
 ) -> (usize, f32) {
@@ -959,7 +959,7 @@ fn classify_heavy_atom(
             (if h_bonded { 6 } else { 5 }, 1.80)
         }
         Elem::O => {
-            let h_bonded = oxygen_is_h_donor(atom, atoms, nbrs, adj);
+            let h_bonded = oxygen_is_h_donor(atom, atoms, nbrs);
             (if h_bonded { 8 } else { 7 }, 1.70)
         }
         Elem::S => (9, 2.00),
@@ -1050,47 +1050,15 @@ fn nitrogen_is_h_donor(
     false
 }
 
-/// Default donor status for common protein oxygens lacking explicit H.
-pub fn standard_residue_oxygen_donor(residue: &str, atom: &str) -> Option<bool> {
-    match (residue, atom) {
-        ("SER", "OG") | ("THR", "OG1") | ("TYR", "OH") => Some(true),
-        ("ASP", "OD1" | "OD2") | ("GLU", "OE1" | "OE2") | ("ASN", "OD1")
-        | ("GLN", "OE1") | (_, "O" | "OXT") => Some(false),
-        _ => None,
-    }
-}
-
-/// The other oxygen in an explicitly named neutral acid side chain (PDB2PQR naming).
-pub fn neutral_acid_partner(residue: &str, atom: &str) -> Option<&'static str> {
-    match (residue, atom) {
-        ("ASH", "OD1") => Some("OD2"),
-        ("ASH", "OD2") => Some("OD1"),
-        ("GLH", "OE1") => Some("OE2"),
-        ("GLH", "OE2") => Some("OE1"),
-        _ => None,
-    }
-}
-
-/// Infer a missing hydroxyl hydrogen only when both C–O bonds resolve the single bond.
-pub fn inferred_acid_hydroxyl(
-    squared_bond: f64,
-    squared_partner_bond: f64,
-    partner_has_hydrogen: bool,
-    partner_is_anionic: bool,
-) -> bool {
-    // Retain explicit protonation. Near-symmetric bond lengths leave the site unassigned.
-    !partner_has_hydrogen && !partner_is_anionic
-        && squared_bond.sqrt() >= 1.31
-        && squared_bond.sqrt() - squared_partner_bond.sqrt() >= 0.05
-}
-
-fn oxygen_is_h_donor(atom: &RawAtom, atoms: &[RawAtom], nbrs: &[usize], adj: &[Vec<usize>]) -> bool {
+/// Determines whether Oxygen has a covalently attached polar hydrogen (`HD`) after
+/// `gnina v1.3.3` `MolGetter` (`OpenBabel` residue bond-order templates + `AddHydrogens(true)`).
+fn oxygen_is_h_donor(atom: &RawAtom, atoms: &[RawAtom], nbrs: &[usize]) -> bool {
     // 1. Explicit covalent O-H bond in PDB (`d < 1.21 A` via `assign_bonds`).
     if nbrs.iter().any(|&j| atoms[j].elem == Elem::H) {
         return true;
     }
 
-    // Anionic oxygen is an acceptor in the absence of an explicit O-H bond.
+    // 2. Anionic oxygen (`O1-`, `formal_charge < 0`) has satisfied OpenBabel implicit valence (1) -> 0 implicit H.
     if atom.formal_charge < 0 {
         return false;
     }
@@ -1098,16 +1066,6 @@ fn oxygen_is_h_donor(atom: &RawAtom, atoms: &[RawAtom], nbrs: &[usize], adj: &[V
     if matches!(atom.res_name.as_str(), "HOH" | "WAT" | "DOD") {
         return true;
     }
-
-    let default = (!atom.is_hetatm)
-        .then(|| standard_residue_oxygen_donor(&atom.res_name, &atom.atom_name))
-        .flatten();
-    if default == Some(false) {
-        return false;
-    }
-    let neutral_pair = (!atom.is_hetatm)
-        .then(|| neutral_acid_partner(&atom.res_name, &atom.atom_name))
-        .flatten();
 
     let heavy_nbrs: Vec<usize> = nbrs
         .iter()
@@ -1118,7 +1076,7 @@ fn oxygen_is_h_donor(atom: &RawAtom, atoms: &[RawAtom], nbrs: &[usize], adj: &[V
 
     // 3. Water / isolated neutral oxygen (`HOH`, `WAT`, `DOD`, `heavy_deg == 0`) gets 2 implicit HD.
     if heavy_deg == 0 {
-        return neutral_pair.is_none();
+        return true;
     }
 
     // 4. Bridging oxygen (ether, ester, phosphodiester: `heavy_deg >= 2`) has satisfied neutral valence (2).
@@ -1126,29 +1084,32 @@ fn oxygen_is_h_donor(atom: &RawAtom, atoms: &[RawAtom], nbrs: &[usize], adj: &[V
         return false;
     }
 
-    if default == Some(true) {
-        return true;
-    }
-    let carbon_idx = heavy_nbrs[0];
-    let partner = &atoms[carbon_idx];
-    if let Some(other_name) = neutral_pair {
-        if partner.elem != Elem::C || partner.res_idx != atom.res_idx {
-            return false;
+    // `heavy_deg == 1` and `formal_charge >= 0` and no explicit H:
+    // Apply exact OpenBabel `resdata.txt` bond-order rules compiled into `gnina v1.3.3`.
+    let res = atom.res_name.as_str();
+    let name = atom.atom_name.as_str();
+
+    if !atom.is_hetatm {
+        match (res, name) {
+            // Peptide main-chain carbonyl C=O (order 2) -> no H; neutral C-terminal OXT (order 1) -> gets HD.
+            (_, "O") => return false,
+            (_, "OXT") => return true,
+            // ASP in gnina 1.3.3 OpenBabel resdata: CG-OD1 (single, order 1) -> HD; CG=OD2 (double, order 2) -> no H.
+            ("ASP" | "ASH", "OD1") => return true,
+            ("ASP" | "ASH", "OD2") => return false,
+            // GLU in gnina 1.3.3 OpenBabel resdata: CD=OE1 (double, order 2) -> no H; CD-OE2 (single, order 1) -> HD.
+            ("GLU" | "GLH", "OE1") => return false,
+            ("GLU" | "GLH", "OE2") => return true,
+            // Sidechain hydroxyls (single bond, order 1) -> HD when neutral and unprotonated.
+            ("SER", "OG") | ("THR", "OG1") | ("TYR", "OH") => return true,
+            // Sidechain amide carbonyls (double bond, order 2) -> no H.
+            ("ASN", "OD1") | ("GLN", "OE1") => return false,
+            _ => {}
         }
-        return adj[carbon_idx].iter().copied().find(|&j| {
-            let other = &atoms[j];
-            other.elem == Elem::O && other.res_idx == atom.res_idx && other.atom_name == other_name
-        }).is_some_and(|j| {
-            inferred_acid_hydroxyl(
-                dist_sq(atom.xyz, partner.xyz) as f64,
-                dist_sq(atoms[j].xyz, partner.xyz) as f64,
-                adj[j].iter().any(|&k| atoms[k].elem == Elem::H),
-                atoms[j].formal_charge < 0,
-            )
-        });
     }
 
-    // Modified residues and HETATM: distinguish single and double bonds geometrically.
+    // Modified residues & HETATM with `heavy_deg == 1`, `formal_charge == 0`, no explicit H:
+    let partner = &atoms[heavy_nbrs[0]];
     let d = dist_sq(atom.xyz, partner.xyz).sqrt();
     match partner.elem {
         // C-OH single bond (>= 1.31 A) vs C=O carbonyl (< 1.31 A).
@@ -1166,32 +1127,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn neutral_acid_respects_group_charge_and_explicit_hydrogen() {
-        // Geometry alone identifies OD2 as a hydroxyl candidate.
-        assert!(inferred_acid_hydroxyl(1.34_f64.powi(2), 1.22_f64.powi(2), false, false));
-        assert!(!inferred_acid_hydroxyl(1.34_f64.powi(2), 1.22_f64.powi(2), true, false));
-        assert!(!inferred_acid_hydroxyl(1.34_f64.powi(2), 1.22_f64.powi(2), false, true));
-        assert!(!inferred_acid_hydroxyl(1.32_f64.powi(2), 1.30_f64.powi(2), false, false));
-    }
-
-    #[test]
-    fn missing_carbon_does_not_turn_carboxyl_oxygen_into_a_donor() {
-        let pdb = concat!(
-            "ATOM      1  OD1 ASP A  14       1.010   2.000   3.000  1.00 20.00           O  \n",
-            "ATOM      2  OE1 GLH A  20       7.000   2.000   3.000  1.00 20.00           O  \n",
-            "ATOM      3  OXT GLY A  21      12.000   2.000   3.000  1.00 20.00           O  \n",
-            "HETATM    4  O   HOH A  31      17.000   2.000   3.000  1.00 20.00           O  \n",
-        );
-        let typed = type_receptor_pdb(pdb).expect("PDB typing");
-        let channels: Vec<usize> = typed.iter().map(|atom| atom.channel).collect();
-        assert_eq!(channels, [7, 7, 7, 8]);
-    }
-
-    #[test]
-    fn test_5avf_carboxylates_respect_explicit_protonation() {
+    fn test_5avf_asp_glu_carboxylate_parity() {
         // Exact coordinates and records from 5avf receptor.pdb:
-        // ASP 157: OD1 (O, acceptor) -> ch 7, OD2 (O1-) -> ch 7
-        // ASP 201: OD1 (acceptor) -> ch 7, OD2 (explicit HD2) -> ch 8
+        // ASP 157: OD1 (O, neutral) -> ch 8, OD2 (O1-) -> ch 7
+        // ASP 201: OD1 (O, neutral) -> ch 8, OD2 (O + explicit HD2) -> ch 8
         // GLU 129: OE1 (O, neutral, with non-bonded TYR 155 HH at 1.518 A) -> ch 7, OE2 (O1-) -> ch 7
         let pdb = "\
 ATOM   1164  CD  GLU A 129      17.441 155.146 144.370  1.00 18.67           C  \n\
@@ -1219,14 +1158,14 @@ ATOM   2248  HD2 ASP A 201      23.729 139.969 145.451  1.00  0.00           H  
         // TYR 155 OH with explicit HH -> ch 8
         assert_eq!(typed[3].channel, 8);
 
-        // ASP 157: CG(1), OD1(7), OD2(7)
+        // ASP 157: CG(1), OD1(8), OD2(7)
         assert_eq!(typed[4].channel, 1);
-        assert_eq!(typed[5].channel, 7); // Standard carboxylate without an explicit proton
+        assert_eq!(typed[5].channel, 8); // OD1 neutral single-bond in OB -> ch 8
         assert_eq!(typed[6].channel, 7); // OD2 O1- -> ch 7
 
-        // ASP 201: CG(1), OD1(7), OD2(8 via explicit HD2)
+        // ASP 201: CG(1), OD1(8), OD2(8 via explicit HD2)
         assert_eq!(typed[7].channel, 1);
-        assert_eq!(typed[8].channel, 7);
+        assert_eq!(typed[8].channel, 8);
         assert_eq!(typed[9].channel, 8);
     }
 

@@ -1,8 +1,7 @@
 [package]
 name = "kite3-product"
-version = "1.0.0-alpha.4"
+version = "1.0.0-rc.3.v6control.4"
 edition = "2021"
-license = "Apache-2.0"
 publish = false
 
 [[bin]]
@@ -20,7 +19,6 @@ kite3_sdf_typing = { path = "vendor/kite3_sdf_typing", optional = true }
 kite3-voxel = { path = "vendor/kite3_voxel", optional = true }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-sha2 = { version = "=0.10.9", optional = true }
 tract-onnx = { version = "=0.23.10", optional = true }
 
 rayon = { version = "1.10", optional = true }
@@ -32,7 +30,7 @@ libc = "=0.2.191"
 
 [features]
 benchmark-controls = ["embedded-cnn"]
-embedded-cnn = ["dep:anyhow", "dep:apex_ga", "dep:apex_vina", "dep:gnina_cpu", "dep:kite3-voxel", "dep:kite3_pdb_typing", "dep:kite3_sdf_typing", "dep:tract-onnx", "dep:rayon", "dep:sha2"]
+embedded-cnn = ["dep:anyhow", "dep:apex_ga", "dep:apex_vina", "dep:gnina_cpu", "dep:kite3-voxel", "dep:kite3_pdb_typing", "dep:kite3_sdf_typing", "dep:tract-onnx", "dep:rayon"]
 cuda-cnn = ["embedded-cnn", "dep:ort", "dep:libloading"]
 
 [profile.release]

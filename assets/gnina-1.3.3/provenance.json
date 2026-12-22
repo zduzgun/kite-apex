@@ -1,0 +1,26 @@
+{
+  "reference": "GNINA v1.3.3",
+  "reference_binary_sha256": "3340c1f49cd3c7c84d8699182a1c6af13c7fa2a22448d1204640446106f72172",
+  "format": "ONNX opset 17, pre-LogSoftmax pose logits and affinity scalar (pK)",
+  "usage": "Local development only pending model redistribution review",
+  "models": [
+    {
+      "id": "dense_1_3",
+      "source_torchscript_sha256": "2fc61b1f75d5d79b0874d3f3fdb15c7eb2806e09e22f22d83b4f38ec6787d7b3",
+      "onnx": "dense_1_3.logits.opset17.onnx",
+      "onnx_sha256": "ab730f132c61cf762945305af797b019eaa7af073202f3ea6c329ad0a6f1e6b1"
+    },
+    {
+      "id": "dense_1_3_PT_KD_3",
+      "source_torchscript_sha256": "87480e37828480b4c0a3eda41d5ca82e9a8f9e3ad48cbbfe83807f67a6046bc7",
+      "onnx": "dense_1_3_PT_KD_3.logits.opset17.onnx",
+      "onnx_sha256": "eec7cc4ae2c9634b7e84fd79d80f8f539e8cff4ddb1f5980009a26407a380209"
+    },
+    {
+      "id": "crossdock_default2018_KD_4",
+      "source_torchscript_sha256": "9f125b93875c78540558d9909e961e0dce1a38ff35feda5cdf3bb4e09686f68e",
+      "onnx": "crossdock_default2018_KD_4.logits.opset17.onnx",
+      "onnx_sha256": "0fe69f43804d915df36d705808ee5960f92d12d7d147e5d421ed7599063a77c0"
+    }
+  ]
+}

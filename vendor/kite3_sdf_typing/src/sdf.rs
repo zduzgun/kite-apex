@@ -1,6 +1,6 @@
 //! Minimal, strict-enough MDL V2000 SDF reader (std only).
 //!
-//! Reads every molecule of a multi-molecule SDF. It keeps what the GNINA reference preparation consumes for a
+//! Reads every molecule of a multi-molecule SDF. It keeps what GNINA's OpenBabel front end uses for a
 //! ligand: element, coordinates, formal charge (atom block and `M  CHG`), bond list and bond order.
 //! Stereo flags, 2D/3D flag, data items and everything after `M  END` are ignored.
 

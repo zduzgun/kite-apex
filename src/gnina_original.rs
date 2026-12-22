@@ -1,4 +1,4 @@
-//! Original GNINA v1.3.3 pose pipeline with the three ONNX models (isolated, DEV parity work).
+//! Original GNINA v1.3.3 pose pipeline with the three embedded CNNs (isolated, DEV parity work).
 //!
 //! The original workflow keeps the ligand exactly as supplied (explicit hydrogens, V2000 or V3000
 //! coordinates at full precision) up to the CNN input, refines the whole merged pool, scores every
@@ -42,7 +42,7 @@ pub(crate) struct Pool {
 }
 
 /// Search, refine, CNN-score and select. `ligand` keeps its explicit hydrogens. The CNN receptor is typed
-/// from the PDBQT (as original GNINA does) unless `cnn_receptor_pdb` asks for the native PDB preparation route.
+/// from the PDBQT (as original GNINA does) unless `cnn_receptor_pdb` asks for the OpenBabel-style PDB route.
 pub(crate) fn pipeline(
     receptor_pdbqt: &Path,
     cnn_receptor_pdb: Option<&Path>,

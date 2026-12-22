@@ -518,7 +518,6 @@ pub fn parse_receptor_str(
             a,
             &kept_raw,
             &adj[i],
-            &adj,
             res_has_explicit_h[a.res_idx],
         );
         out.push(ReceptorAtom { xyz: a.xyz, xs });
@@ -984,7 +983,6 @@ fn classify_receptor_heavy_atom(
     atom: &RawRecAtom,
     atoms: &[RawRecAtom],
     nbrs: &[usize],
-    adj: &[Vec<usize>],
     res_has_explicit_h: bool,
 ) -> AtomXs {
     if let Some(ref ad) = atom.pdbqt_type {
@@ -1056,7 +1054,7 @@ fn classify_receptor_heavy_atom(
             }
         }
         8 => {
-            if rec_oxygen_is_donor(atom, atoms, nbrs, adj) {
+            if rec_oxygen_is_donor(atom, atoms, nbrs) {
                 AtomXs::ODA
             } else {
                 AtomXs::OA
@@ -1136,7 +1134,7 @@ fn rec_nitrogen_is_acceptor(
     let res = atom.res_name.as_str();
     let name = atom.atom_name.as_str();
     if !atom.is_hetatm {
-        // Unprotonated histidine ring imine nitrogen (`=N-`) is `NA` in the reference X-Score typing.
+        // Unprotonated histidine ring imine nitrogen (`=N-`) is `NA` in OpenBabel/smina.
         if matches!(res, "HIS" | "HID" | "HIE" | "HIP" | "HSD" | "HSE" | "HSP")
             && matches!(name, "ND1" | "NE2")
         {
@@ -1169,7 +1167,7 @@ fn rec_nitrogen_is_acceptor(
     false
 }
 
-fn rec_oxygen_is_donor(atom: &RawRecAtom, atoms: &[RawRecAtom], nbrs: &[usize], adj: &[Vec<usize>]) -> bool {
+fn rec_oxygen_is_donor(atom: &RawRecAtom, atoms: &[RawRecAtom], nbrs: &[usize]) -> bool {
     if nbrs.iter().any(|&j| atoms[j].z == 1) {
         return true;
     }
@@ -1179,43 +1177,29 @@ fn rec_oxygen_is_donor(atom: &RawRecAtom, atoms: &[RawRecAtom], nbrs: &[usize], 
     if matches!(atom.res_name.as_str(), "HOH" | "WAT" | "DOD") {
         return true;
     }
-    let default = (!atom.is_hetatm)
-        .then(|| carbon_pdb_typing::standard_residue_oxygen_donor(&atom.res_name, &atom.atom_name))
-        .flatten();
-    if default == Some(false) {
-        return false;
-    }
-    let neutral_pair = (!atom.is_hetatm)
-        .then(|| carbon_pdb_typing::neutral_acid_partner(&atom.res_name, &atom.atom_name))
-        .flatten();
     let heavy_nbrs: Vec<usize> = nbrs.iter().copied().filter(|&j| atoms[j].z != 1).collect();
     if heavy_nbrs.is_empty() {
-        return neutral_pair.is_none();
+        return true;
     }
     if heavy_nbrs.len() >= 2 {
         return false;
     }
-    if default == Some(true) {
-        return true;
-    }
-    let carbon_idx = heavy_nbrs[0];
-    let partner = &atoms[carbon_idx];
-    if let Some(other_name) = neutral_pair {
-        if partner.z != 6 || partner.res_idx != atom.res_idx {
-            return false;
+    let res = atom.res_name.as_str();
+    let name = atom.atom_name.as_str();
+    if !atom.is_hetatm {
+        match (res, name) {
+            (_, "O") => return false,
+            (_, "OXT") => return true,
+            ("ASP" | "ASH", "OD1") => return true,
+            ("ASP" | "ASH", "OD2") => return false,
+            ("GLU" | "GLH", "OE1") => return false,
+            ("GLU" | "GLH", "OE2") => return true,
+            ("SER", "OG") | ("THR", "OG1") | ("TYR", "OH") => return true,
+            ("ASN", "OD1") | ("GLN", "OE1") => return false,
+            _ => {}
         }
-        return adj[carbon_idx].iter().copied().find(|&j| {
-            let other = &atoms[j];
-            other.z == 8 && other.res_idx == atom.res_idx && other.atom_name == other_name
-        }).is_some_and(|j| {
-            carbon_pdb_typing::inferred_acid_hydroxyl(
-                dist_sq3(atom.xyz, partner.xyz),
-                dist_sq3(atoms[j].xyz, partner.xyz),
-                adj[j].iter().any(|&k| atoms[k].z == 1),
-                atoms[j].formal_charge < 0,
-            )
-        });
     }
+    let partner = &atoms[heavy_nbrs[0]];
     let d = dist_sq3(atom.xyz, partner.xyz).sqrt();
     match partner.z {
         6 => d >= 1.31,

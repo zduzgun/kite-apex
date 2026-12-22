@@ -1,20 +1,28 @@
-KITE Apex 1.0.0-alpha.5
-Copyright 2026 KITE contributors.
+KITE Apex+ 1.0.0-rc.3.v6control.4
+Private V7 research archive. Copyright 2026 KITE contributors.
 
-The original KITE portions are available under Apache-2.0. All vendor
-components retain their applicable upstream notices and terms.
+The accompanying Apache License, Version 2.0 covers original KITE material
+where identified. The historic manifest descriptions do not relicense
+third-party material. See audit/REVIEW.md and vendor notices. Do not treat
+this mixed-provenance source or an executable produced from it as cleared
+for public distribution.
 
-This product includes a Rust adaptation of Meeko 0.8.0 under LGPL 2.1.
-The Windows binary additionally includes GNU libc derived math under
-LGPL-2.1-or-later and attributed Sun fdlibm routines. Recipients can
-modify those parts and rebuild the program, including reverse engineering
-to debug such modifications under LGPL 2.1 section 6. See RELINKING.md.
+The Rust code adapts GNINA 1.3.3, QuickVina 2.1 and AutoDock Vina search,
+libmolgrid mathematical conventions, RDKit preparation and MMFF routines,
+Meeko 0.8.0 torsion-tree preparation and numerical methods from Boost,
+LAPACK, OpenBLAS, Arm, Melissa O'Neill and NumPy. Windows math includes
+GNU libc and Sun material. The historical input typing implements behavior
+documented against Open Babel. Its origin and applicable terms require
+separate review before redistribution. See third-party-licenses and vendor.
 
-For GNINA, libmolgrid, QVina, RDKit, LAPACK, OpenBLAS, Boost, the O’Neill
-and NumPy SeedSequence, and Arm see PROVENANCE.md and the vendor notices.
+Meeko portions remain subject to LGPL 2.1. GNU libc portions remain subject
+to LGPL 2.1 or later. Modification, relinking and reverse engineering to debug
+those modifications are permitted as the respective licenses require.
+Use the sources in the restored tree for changes. The checks in restore.py
+verify the initial unmodified tree. They impose no restriction on subsequent
+editing of that tree. See README.md for the historical build command.
 
-Windows math includes portions of glibc with notices in the matching source.
-The Sun fdlibm notice retained in the Windows math adaptation reads:
+The Sun fdlibm notice is reproduced below.
 
 Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
 
@@ -24,5 +32,10 @@ software is freely granted, provided that this notice
 is preserved.
 
 The expm1 polynomial ordering was modified by Naohiko Shimizu/Tokai
-University, Japan, 1997/08/25. Fused operations below follow glibc's
+University, Japan, 1997/08/25. Fused operations follow glibc's
 x86-64 FMA implementation as selected on the Linux reference CPU.
+
+The V7 control adds recognition of two checked KITE2 outcomes and dispatch
+to the prepared-input standard executable. The template and restore.py
+replace storage of the numeric MMFF94 tables in this Git snapshot. No model
+weights or MMFF94 parameter payload are distributed with this tag.

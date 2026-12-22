@@ -1,8 +1,5 @@
 # apex_ga: reused KITE sources, pure-Rust ChemPLP preparation, and MMFF94 torsion integration
 
-The crate contains Apache-2.0 KITE code and adaptations under the upstream terms below.
-The Merck-noticed numeric MMFF94 tables are supplied externally by the user.
-
 ## Apex MMFF94 library integration (`search_mmff94_files`)
 
 This library revision integrates the independently verified `deliveries/kitega-mmff94-dev10-20261119/apex_ga`
@@ -12,7 +9,7 @@ existing Tripos `search_files` entry point:
 * `src/mmff_types.rs`: pure-Rust ligand MMFF94 atom typing and `setMMFFAromaticity` ported from RDKit `Release_2025_09_4`
   (`Code/GraphMol/ForceFieldHelpers/MMFF/AtomTyper.cpp`, `Code/GraphMol/Aromaticity.cpp`; BSD 3-Clause, see
   [`LICENSE-RDKIT.txt`](LICENSE-RDKIT.txt)).
-* `src/mmff_params.rs` and `src/mmff_params_tables.rs`: pure-Rust MMFF94 data loading and torsion parameter lookup (`MMFFTOR`, `MMFFDEF`,
+* `src/mmff_params.rs` and `src/mmff_params_tables.rs`: pure-Rust MMFF94 torsion parameter lookup (`MMFFTOR`, `MMFFDEF`,
   `MMFFPROP`, `MMFFAROM`, bond/4,5-ring torsion classes, 5-stage equivalence and secondary-type fallback, and `(a)`-`(h)`
   empirical rules) ported from RDKit `Release_2025_09_4` (`Params.h`, `Params.cpp`, `AtomTyper.cpp`; BSD 3-Clause, see
   [`LICENSE-RDKIT.txt`](LICENSE-RDKIT.txt)).
@@ -29,7 +26,7 @@ existing Tripos `search_files` entry point:
   bidiagonal SVD; [`LICENSE-LAPACK.txt`](LICENSE-LAPACK.txt)) with accumulation orders verified against OpenBLAS 0.3.30
   Haswell kernels ([`LICENSE-OPENBLAS.txt`](LICENSE-OPENBLAS.txt)).
 * `src/mt19937.rs`, `src/boost_random_tables.rs`, and `src/legacy_rng.rs`: MT19937 stream with NumPy `SeedSequence`
-  sub-seeds and Boost.Random tables. See [`LICENSE-NUMPY-SEEDSEQUENCE.txt`](LICENSE-NUMPY-SEEDSEQUENCE.txt) and [`LICENSE-BOOST.txt`](LICENSE-BOOST.txt).
+  sub-seeds and Boost.Random tables ([`LICENSE-BOOST.txt`](LICENSE-BOOST.txt)).
 
 ## Reused KITE motor A core
 

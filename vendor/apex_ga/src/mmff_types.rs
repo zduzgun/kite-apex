@@ -936,6 +936,29 @@ mod tests {
         text.split_whitespace().map(|t| t.parse().unwrap()).collect()
     }
 
+    macro_rules! dev10 {
+        ($name:ident, $id:literal) => {
+            #[test]
+            fn $name() {
+                let got = rust_types(include_str!(concat!("../tests/mmff_types_fixtures/", $id, ".sdf"))).unwrap();
+                let want = expected(include_str!(concat!("../tests/mmff_types_fixtures/", $id, ".types")));
+                let first = got.iter().zip(&want).position(|(a, b)| a != b);
+                assert_eq!(got.len(), want.len(), "atom count");
+                assert_eq!(first, None, "first atom whose MMFF94 type differs from RDKit (0-based)");
+            }
+        };
+    }
+    dev10!(dev10_4zxy_matches_rdkit, "4zxy");
+    dev10!(dev10_5tuo_matches_rdkit, "5tuo");
+    dev10!(dev10_5kam_matches_rdkit, "5kam");
+    dev10!(dev10_6pyr_matches_rdkit, "6pyr");
+    dev10!(dev10_4xoe_matches_rdkit, "4xoe");
+    dev10!(dev10_5nn0_matches_rdkit, "5nn0");
+    dev10!(dev10_6ghp_matches_rdkit, "6ghp");
+    dev10!(dev10_5a3q_matches_rdkit, "5a3q");
+    dev10!(dev10_5lzh_matches_rdkit, "5lzh");
+    dev10!(dev10_6boy_matches_rdkit, "6boy");
+
     /// Every `<id>.sdf` / `<id>.types` pair of `MMFF_SWEEP_DIR` (written by `mmff_types_oracle.py`).
     #[test]
     #[ignore]

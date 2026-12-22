@@ -1,8 +1,8 @@
 # External GNINA model preparation
 
 KITE uses the three fixed GNINA v1.3.3 models below. Obtain the upstream
-TorchScript files under the terms applicable to your use. KITE's source
-and binary packages contain no trained weights. The listed source files
+TorchScript files under the terms applicable to your use. The matching source and patch contain no trained weights.
+The private standalone-cpu executable embeds the three converted files. The listed source files
 were checked against the original GNINA model bytes.
 
 | Upstream TorchScript | Local input name | TorchScript SHA-256 | Required ONNX SHA-256 |

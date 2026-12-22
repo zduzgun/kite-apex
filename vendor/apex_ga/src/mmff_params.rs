@@ -13,8 +13,7 @@
 mod tables;
 
 use crate::prepare::mol::{Hyb, Mol, Perception};
-use tables::{MmffProp, Tables};
-pub(crate) use tables::load as load_tables;
+use tables::{MmffProp, MMFF_AROM_TYPES, MMFF_DEF, MMFF_PROP, MMFF_TOR_94};
 
 #[inline]
 fn is_double_zero(x: f64) -> bool {
@@ -22,8 +21,8 @@ fn is_double_zero(x: f64) -> bool {
 }
 
 #[inline]
-fn is_mmff_aromatic_type(tables: &Tables, atom_type: u8) -> bool {
-    tables.aromatic.binary_search(&atom_type).is_ok()
+fn is_mmff_aromatic_type(atom_type: u8) -> bool {
+    MMFF_AROM_TYPES.binary_search(&atom_type).is_ok()
 }
 
 #[inline]
@@ -38,13 +37,13 @@ fn periodic_table_row(atomic_num: u8) -> u8 {
 }
 
 #[inline]
-fn mmff_prop(tables: &Tables, atom_type: u8) -> Option<MmffProp> {
-    tables.properties.get(atom_type as usize).copied().flatten()
+fn mmff_prop(atom_type: u8) -> Option<MmffProp> {
+    MMFF_PROP.get(atom_type as usize).copied().flatten()
 }
 
 #[inline]
-fn mmff_def(tables: &Tables, atom_type: u8) -> Option<[u8; 4]> {
-    tables.definitions.get(atom_type as usize).copied().flatten()
+fn mmff_def(atom_type: u8) -> Option<[u8; 4]> {
+    MMFF_DEF.get(atom_type as usize).copied().flatten()
 }
 
 /// Computes MMFF94 aromatic bond flags on Kekulized `mol.bonds` without mutating `mol`
@@ -175,9 +174,9 @@ fn mmff_aromatic_bonds(mol: &Mol, perception: &Perception) -> Vec<bool> {
 
 /// `MMFFMolProperties::getMMFFBondType` (`AtomTyper.cpp:2457-2475`).
 #[inline]
-fn mmff_bond_type(tables: &Tables, mol: &Mol, arom_bond: &[bool], types: &[u8], bi: usize, u: usize, v: usize) -> Option<u8> {
-    let p1 = mmff_prop(tables, types[u])?;
-    let p2 = mmff_prop(tables, types[v])?;
+fn mmff_bond_type(mol: &Mol, arom_bond: &[bool], types: &[u8], bi: usize, u: usize, v: usize) -> Option<u8> {
+    let p1 = mmff_prop(types[u])?;
+    let p2 = mmff_prop(types[v])?;
     let is_single = !arom_bond[bi] && mol.bonds[bi].order == 1;
     let bt = if is_single && ((p1.sbmb != 0 && p2.sbmb != 0) || (p1.arom != 0 && p2.arom != 0)) {
         1
@@ -205,15 +204,14 @@ fn torsion_ring_size_4_or_5(mol: &Mol, i: usize, j: usize, k: usize, l: usize) -
 
 /// `MMFFTorCollection::getMMFFTorParams` (`Params.h:822-937`).
 fn lookup_tor_table(
-    tables: &Tables,
     tor_type_pair: (u8, u8),
     ti: u8,
     tj: u8,
     tk: u8,
     tl: u8,
 ) -> Option<(u8, [f64; 3])> {
-    let def_i = mmff_def(tables, ti)?;
-    let def_l = mmff_def(tables, tl)?;
+    let def_i = mmff_def(ti)?;
+    let def_l = mmff_def(tl)?;
     if tj == 0 || tk == 0 {
         return None;
     }
@@ -248,8 +246,8 @@ fn lookup_tor_table(
         }
 
         let key = [can_j, can_k, can_i, can_l, can_tor_type];
-        if let Ok(pos) = tables.torsions.binary_search_by_key(&key, |&(k, _)| k) {
-            found = Some(tables.torsions[pos].1.map(f64::from_bits));
+        if let Ok(pos) = MMFF_TOR_94.binary_search_by_key(&key, |&(k, _)| k) {
+            found = Some(MMFF_TOR_94[pos].1);
             if max_iter == 4 {
                 break;
             }
@@ -262,7 +260,6 @@ fn lookup_tor_table(
 
 /// `MMFFMolProperties::getMMFFTorsionEmpiricalRuleParams` (`AtomTyper.cpp:2880-3067`).
 fn empirical_torsion_params(
-    tables: &Tables,
     zj: u8,
     zk: u8,
     tj: u8,
@@ -270,8 +267,8 @@ fn empirical_torsion_params(
     jk_is_arom: bool,
     jk_kekule_order: u8,
 ) -> Option<[f64; 3]> {
-    let pj = mmff_prop(tables, tj)?;
-    let pk = mmff_prop(tables, tk)?;
+    let pj = mmff_prop(tj)?;
+    let pk = mmff_prop(tk)?;
 
     fn uvw(z: u8) -> (f64, f64, f64) {
         match z {
@@ -302,7 +299,7 @@ fn empirical_torsion_params(
         v3 = 0.0;
     }
     // Rule (b)
-    else if is_mmff_aromatic_type(tables, tj) && is_mmff_aromatic_type(tables, tk) && jk_is_arom {
+    else if is_mmff_aromatic_type(tj) && is_mmff_aromatic_type(tk) && jk_is_arom {
         let beta = if (pj.val == 3 && pk.val == 4) || (pj.val == 4 && pk.val == 3) {
             3.0
         } else {
@@ -394,7 +391,6 @@ fn empirical_torsion_params(
 /// or `None` when the quartet is invalid, any atom is untyped (`0`), or all three Fourier barriers vanish.
 #[allow(dead_code)]
 pub(crate) fn torsion_parameters_with_type(
-    tables: &Tables,
     mol: &Mol,
     perception: &Perception,
     types: &[u8],
@@ -414,9 +410,9 @@ pub(crate) fn torsion_parameters_with_type(
     let bi_kl = mol.bond_between(k, l)?;
 
     let arom_bond = mmff_aromatic_bonds(mol, perception);
-    let bt_ij = mmff_bond_type(tables, mol, &arom_bond, types, bi_ij, i, j)?;
-    let bt_jk = mmff_bond_type(tables, mol, &arom_bond, types, bi_jk, j, k)?;
-    let bt_kl = mmff_bond_type(tables, mol, &arom_bond, types, bi_kl, k, l)?;
+    let bt_ij = mmff_bond_type(mol, &arom_bond, types, bi_ij, i, j)?;
+    let bt_jk = mmff_bond_type(mol, &arom_bond, types, bi_jk, j, k)?;
+    let bt_kl = mmff_bond_type(mol, &arom_bond, types, bi_kl, k, l)?;
 
     let mut tor_type = bt_jk;
     let mut second_tor_type = 0u8;
@@ -438,12 +434,11 @@ pub(crate) fn torsion_parameters_with_type(
 
     let (ti, tj, tk, tl) = (types[i], types[j], types[k], types[l]);
     let (resolved_tor_type, coeffs) =
-        if let Some((matched_tt, vals)) = lookup_tor_table(tables, (tor_type, second_tor_type), ti, tj, tk, tl) {
+        if let Some((matched_tt, vals)) = lookup_tor_table((tor_type, second_tor_type), ti, tj, tk, tl) {
             let reported_tt = if matched_tt != 0 { matched_tt } else { tor_type };
             (reported_tt, vals)
         } else {
             let vals = empirical_torsion_params(
-                tables,
                 mol.z(j),
                 mol.z(k),
                 tj,
@@ -464,13 +459,12 @@ pub(crate) fn torsion_parameters_with_type(
 /// Returns MMFF94 torsional Fourier constants `[V1, V2, V3]` (`kcal/mol`) for bonded quartet `[i, j, k, l]`,
 /// or `None` when MMFF94 omits the torsion term.
 pub(crate) fn torsion_parameters(
-    tables: &Tables,
     mol: &Mol,
     perception: &Perception,
     types: &[u8],
     quartet: [usize; 4],
 ) -> Option<[f64; 3]> {
-    torsion_parameters_with_type(tables, mol, perception, types, quartet).map(|(_, coeffs)| coeffs)
+    torsion_parameters_with_type(mol, perception, types, quartet).map(|(_, coeffs)| coeffs)
 }
 
 #[cfg(test)]
@@ -503,15 +497,15 @@ mod tests {
         let (mol, p) = make_mol(&[6, 6, 6, 6, 1], &[(0, 1, 1), (1, 2, 1), (2, 3, 1), (1, 4, 1)]);
         let types = [1u8, 1, 1, 1, 5];
         assert_eq!(
-            torsion_parameters_with_type(load_tables().unwrap(), &mol, &p, &types, [0, 1, 2, 3]),
+            torsion_parameters_with_type(&mol, &p, &types, [0, 1, 2, 3]),
             Some((0, [0.103, 0.681, 0.332]))
         );
         assert_eq!(
-            torsion_parameters_with_type(load_tables().unwrap(), &mol, &p, &types, [3, 2, 1, 0]),
+            torsion_parameters_with_type(&mol, &p, &types, [3, 2, 1, 0]),
             Some((0, [0.103, 0.681, 0.332]))
         );
         assert_eq!(
-            torsion_parameters_with_type(load_tables().unwrap(), &mol, &p, &types, [4, 1, 2, 3]),
+            torsion_parameters_with_type(&mol, &p, &types, [4, 1, 2, 3]),
             Some((0, [0.639, -0.63, 0.264]))
         );
     }
@@ -527,10 +521,10 @@ mod tests {
         let (mol, p) = make_mol(&[6; 12], &bonds);
         let types = [37u8; 12];
         // Across the exocyclic Ar-Ar single bond (0, 6): bt_jk = 1 -> 1: 37-37-37-37
-        let exo = torsion_parameters_with_type(load_tables().unwrap(), &mol, &p, &types, [1, 0, 6, 7]).unwrap();
+        let exo = torsion_parameters_with_type(&mol, &p, &types, [1, 0, 6, 7]).unwrap();
         assert_eq!(exo.0, 1);
         // Inside benzene ring across Kekule "single" bond (1, 2): MMFF aromatic -> bt_jk = 0
-        let endo = torsion_parameters_with_type(load_tables().unwrap(), &mol, &p, &types, [0, 1, 2, 3]).unwrap();
+        let endo = torsion_parameters_with_type(&mol, &p, &types, [0, 1, 2, 3]).unwrap();
         assert_eq!(endo.0, 0);
     }
 
@@ -540,7 +534,7 @@ mod tests {
         let (mol4, p4) = make_mol(&[6, 6, 6, 6], &[(0, 1, 1), (1, 2, 1), (2, 3, 1), (3, 0, 1)]);
         let types4 = [20u8, 20, 20, 20];
         assert_eq!(torsion_ring_size_4_or_5(&mol4, 0, 1, 2, 3), 4);
-        assert_eq!(torsion_parameters_with_type(load_tables().unwrap(), &mol4, &p4, &types4, [0, 1, 2, 3]), None);
+        assert_eq!(torsion_parameters_with_type(&mol4, &p4, &types4, [0, 1, 2, 3]), None);
 
         // RDKit 2025.09.4 selects the specific four-carbon record of type 5.
         let (mol5, p5) = make_mol(
@@ -549,7 +543,7 @@ mod tests {
         );
         let types5 = [1u8, 1, 1, 1, 1];
         assert_eq!(
-            torsion_parameters_with_type(load_tables().unwrap(), &mol5, &p5, &types5, [0, 1, 2, 3]),
+            torsion_parameters_with_type(&mol5, &p5, &types5, [0, 1, 2, 3]),
             Some((5, [0.144, -0.547, 1.126]))
         );
     }
@@ -559,10 +553,10 @@ mod tests {
         // But-2-yne C0-C1#C2-C3: C1, C2 are CSP (type 4, linh=1) -> V1=V2=V3=0 -> None
         let (mol, p) = make_mol(&[6, 6, 6, 6], &[(0, 1, 1), (1, 2, 3), (2, 3, 1)]);
         let types = [1u8, 4, 4, 1];
-        assert_eq!(torsion_parameters(load_tables().unwrap(), &mol, &p, &types, [0, 1, 2, 3]), None);
+        assert_eq!(torsion_parameters(&mol, &p, &types, [0, 1, 2, 3]), None);
         // Non-bonded quartet -> None
-        assert_eq!(torsion_parameters(load_tables().unwrap(), &mol, &p, &types, [0, 2, 1, 3]), None);
+        assert_eq!(torsion_parameters(&mol, &p, &types, [0, 2, 1, 3]), None);
         // Untyped atom (0) anywhere in molecule -> None (matches MMFFMolProperties::isValid)
-        assert_eq!(torsion_parameters(load_tables().unwrap(), &mol, &p, &[0, 1, 1, 1], [0, 1, 2, 3]), None);
+        assert_eq!(torsion_parameters(&mol, &p, &[0, 1, 1, 1], [0, 1, 2, 3]), None);
     }
 }

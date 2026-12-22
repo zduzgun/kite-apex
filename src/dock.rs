@@ -33,17 +33,9 @@ pub(crate) fn run(
     ga_receptor_pdbqt: Option<&Path>,
     vina_pdbqt: Option<[&Path; 2]>,
     reference_ligands: Option<[&Path; 2]>,
+    kite2_bin: Option<&Path>,
 ) -> Result<(), String> {
-    let text_pocket = bounds.extension()
-        .is_some_and(|extension| extension.eq_ignore_ascii_case("txt"))
-        .then(|| crate::pocket::TextBox::open(bounds))
-        .transpose()?;
-    let bounds = text_pocket.as_ref().map_or(bounds, |pocket| pocket.path.as_path());
-    run_engine_pool(receptor, ligand, bounds, output, profile, options, ga_receptor_pdbqt, vina_pdbqt, reference_ligands)?;
-    if let Some(pocket) = text_pocket {
-        pocket.save(output)?;
-    }
-    Ok(())
+    run_engine_pool(receptor, ligand, bounds, output, profile, options, ga_receptor_pdbqt, vina_pdbqt, reference_ligands, kite2_bin)
 }
 
 #[cfg(feature = "benchmark-controls")]
@@ -71,7 +63,7 @@ struct PoolPose {
     pool_index: usize,
     source_engine: &'static str,
     engine_rank: usize,
-    native_score: f64,
+    native_score: Option<f64>,
     kite3_rerank_score: Option<f64>,
     molblock: String,
 }
@@ -236,6 +228,7 @@ fn run_engine_pool(
     ga_receptor_pdbqt: Option<&Path>,
     vina_pdbqt: Option<[&Path; 2]>,
     reference_ligands: Option<[&Path; 2]>,
+    kite2_bin: Option<&Path>,
 ) -> Result<(), String> {
     #[cfg(feature = "benchmark-controls")]
     let (engines, seed) = benchmark_settings(profile)?;
@@ -243,9 +236,73 @@ fn run_engine_pool(
     let (engines, seed) = (profile.engines(), DEFAULT_SEED);
 
     crate::require_new_output(output)?;
-    if engines.contains(&"kite_ga") {
-        apex_ga::validate_mmff94_data()?;
+    // V6 benchmark used an independent, archived executable for standard Apex.
+    // Explicit Apex and a recognized KITE2 failure must take this exact same path.
+    #[cfg(target_os = "linux")]
+    let standard = |failure: Option<(&str, serde_json::Value)>| -> Result<(), String> {
+        const SHA: &str = "139af44c84ad1cd992c992a2b7ed8af5e73d3ec079be5c118efe101c3be30216";
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?.with_file_name("kite-apex");
+        if sha256_file_hex(&exe).map_err(|e| format!("standard Apex {}: {e}",exe.display()))? != SHA {
+            return Err("standard Apex benchmark binary digest mismatch".into());
+        }
+        let mut cmd=std::process::Command::new(&exe);
+        let count = match options.output_poses {
+            crate::profile::OutputPoses::All => String::from("all"),
+            crate::profile::OutputPoses::Top(n) => n.to_string(),
+        };
+        cmd.env("KITE3_BENCH_SEED",seed.to_string()).env_remove("KITE2_BIN")
+            .args(["dock","--mode","apex","--device",options.device.name()])
+            .arg("--resources").arg(options.percentage.to_string()).arg("--output-poses").arg(count);
+        if let Some(v)=vina_pdbqt {cmd.arg("--vina-pdbqt").args(v);}
+        if let Some(v)=ga_receptor_pdbqt {cmd.arg("--ga-receptor-pdbqt").arg(v);}
+        if let Some(v)=reference_ligands {cmd.arg("--reference-ligands").args(v);}
+        let status=cmd.args([receptor,ligand,bounds,output]).status().map_err(|e|format!("standard Apex: {e}"))?;
+        if !status.success(){return Err(format!("standard Apex failed ({status})"))}
+        let path=output.join("run.json");
+        let mut doc:serde_json::Value=serde_json::from_slice(&std::fs::read(&path).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
+        if doc["seed"].as_u64()!=Some(seed as u64) || doc["profile"]!="apex"
+           || doc["engines_executed"]!=serde_json::json!(["kite3","qvina2","gnina","kite_ga"]) {
+            return Err("standard Apex did not return the requested four-engine run".into());
+        }
+        doc["control_version"]=env!("CARGO_PKG_VERSION").into();
+        doc["standard_apex_sha256"]=SHA.into();
+        doc["requested_profile"]=profile.name().into();
+        if let Some((reason,detail))=failure {
+            doc["kite2_fallback_reason"]=reason.into();
+            doc["search_budget"]["kite2"]=detail;
+        }
+        let tmp=output.join(".control-run.json");
+        std::fs::write(&tmp,serde_json::to_vec_pretty(&doc).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
+        std::fs::rename(tmp,path).map_err(|e|e.to_string())
+    };
+    #[cfg(target_os = "linux")]
+    if matches!(profile, Profile::Apex | Profile::ApexPlus) {
+        if non_empty_env("KITE3_BENCH_ENGINES").is_some() || non_empty_env("KITE3_BENCH_POOL_ONLY").as_deref()==Some("1") {
+            return Err("V6 control requires unmodified engines and full scoring".into());
+        }
+        if profile==Profile::Apex { return standard(None); }
     }
+
+    #[cfg(not(target_os = "linux"))]
+    if engines.contains(&"kite2") || kite2_bin.is_some() {
+        return Err("Apex+ requires the KITE2 Linux launcher. Use the Linux build.".into());
+    }
+    #[cfg(target_os = "linux")]
+    let original_bounds = bounds;
+    #[cfg(target_os = "linux")]
+    let kite2_executable = engines.contains(&"kite2")
+        .then(|| crate::kite2_support::executable(kite2_bin, original_bounds))
+        .transpose()?;
+    let text_box = bounds
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("txt"))
+        .then(|| crate::pocket::TextBox::open(bounds))
+        .transpose()?;
+    let bounds = text_box.as_ref().map_or(bounds, |pocket| pocket.path.as_path());
+    let save_pocket = || match &text_box {
+        Some(pocket) => pocket.save(output),
+        None => Ok(()),
+    };
     #[cfg(feature = "benchmark-controls")]
     let pool_only = non_empty_env("KITE3_BENCH_POOL_ONLY").as_deref() == Some("1");
     #[cfg(not(feature = "benchmark-controls"))]
@@ -256,7 +313,7 @@ fn run_engine_pool(
 
     progress.show("Preparing inputs");
     let mut cuda_preload_seconds = 0.0;
-    let cuda_models = if options.device == Device::Cuda && !pool_only {
+    let cuda_models = if options.device == Device::Cuda && !pool_only && !engines.contains(&"kite2") {
         let preload = Instant::now();
         let models = Ensemble::load_for(Device::Cuda)
             .map_err(|e| format!("CUDA initialization failed: {e:#}. Use --device cpu or --device auto."))?;
@@ -278,6 +335,47 @@ fn run_engine_pool(
     let mut search_budget = std::collections::BTreeMap::new();
     let mut kite3_topology = None;
     let mut ligand_torsions = None;
+    let requested_profile = profile;
+
+    #[cfg(target_os = "linux")]
+    let kite2 = if let Some(executable) = kite2_executable.as_ref() {
+        progress.show("KITE2 sampling");
+        let start = Instant::now();
+        let config = text_box.as_ref().ok_or("Apex+ TXT pocket is missing")?;
+        use crate::kite2_support::Outcome;
+        match crate::kite2_support::run(executable, receptor, ligand, &config.original_text, seed)? {
+            Outcome::Poses(generated) => {
+                search_budget.insert("kite2", serde_json::json!({
+                    "operation": "apex-support",
+                    "scoring": "disabled",
+                    "binary_sha256": generated.binary_sha256,
+                    "config_sha256": generated.config_sha,
+                    "seed": seed,
+                    "pose_count": generated.pose_count,
+                    "elapsed_seconds": start.elapsed().as_secs_f64()
+                }));
+                progress.done();
+                Some(generated)
+            }
+            Outcome::Unavailable { code, report, binary_sha256 } => {
+                if requested_profile != Profile::ApexPlus {
+                    return Err(format!("unexpected KITE2 failure outside Apex+: {code}"));
+                }
+                progress.done();
+                eprintln!("KITE2 {code}. Continuing with four-engine Apex at seed {seed}.");
+                search_budget.insert("kite2", serde_json::json!({
+                    "operation": "apex-support", "status": "failed", "scoring": "disabled",
+                    "binary_sha256": binary_sha256, "config_sha256": report["config_sha"],
+                    "error": report["error"], "exit_code": report["exit_code"],
+                    "pose_count": 0, "seed": seed, "elapsed_seconds": start.elapsed().as_secs_f64()
+                }));
+                return standard(Some((code, search_budget.remove("kite2").unwrap())));
+            }
+        }
+    } else {
+        None
+    };
+
 
     if engines.contains(&"kite3") {
         progress.show("KITE3 search");
@@ -366,7 +464,7 @@ fn run_engine_pool(
                 pool_index,
                 source_engine: "kite3",
                 engine_rank,
-                native_score,
+                native_score: Some(native_score),
                 kite3_rerank_score: Some(selector_score),
                 molblock,
             });
@@ -480,7 +578,7 @@ fn run_engine_pool(
                 pool_index,
                 source_engine: "qvina2",
                 engine_rank: idx + 1,
-                native_score: pose.native_score,
+                native_score: Some(pose.native_score),
                 kite3_rerank_score: None,
                 molblock,
             });
@@ -521,7 +619,7 @@ fn run_engine_pool(
                         pool_index,
                         source_engine: "gnina",
                         engine_rank: idx + 1,
-                        native_score: pose.energy.into(),
+                        native_score: Some(pose.energy.into()),
                         kite3_rerank_score: None,
                         molblock,
                     });
@@ -538,7 +636,7 @@ fn run_engine_pool(
                         pool_index,
                         source_engine: "gnina",
                         engine_rank: idx + 1,
-                        native_score: pose.minimized_affinity,
+                        native_score: Some(pose.minimized_affinity),
                         kite3_rerank_score: None,
                         molblock,
                     });
@@ -610,7 +708,7 @@ fn run_engine_pool(
                 pool_index,
                 source_engine: "kite_ga",
                 engine_rank: idx + 1,
-                native_score: pose.native_score,
+                native_score: Some(pose.native_score),
                 kite3_rerank_score: None,
                 molblock,
             });
@@ -645,6 +743,28 @@ fn run_engine_pool(
         progress.done();
     }
 
+    #[cfg(target_os = "linux")]
+    if let Some(generated) = &kite2 {
+        for (index, record) in generated.sdf.split_terminator("$$$$\n").enumerate() {
+            let engine_rank = index + 1;
+            let parsed = PoseTemplate::new(record)
+                .map_err(|err| format!("invalid KITE2 pose {engine_rank}: {err}"))?;
+            if parsed.elements != template.elements {
+                return Err(format!("KITE2 pose {engine_rank} atom list differs from the query"));
+            }
+            let (_, body) = record.split_once('\n').ok_or("KITE2 pose lacks title line")?;
+            let pool_index = pool.len() + 1;
+            pool.push(PoolPose {
+                pool_index,
+                source_engine: "kite2",
+                engine_rank,
+                native_score: None,
+                kite3_rerank_score: None,
+                molblock: format!("APEX_Pose_{pool_index}_kite2_{engine_rank}\n{body}"),
+            });
+        }
+    }
+
     let search_seconds = search_start.elapsed().as_secs_f64();
 
     let cnn_start = Instant::now();
@@ -661,6 +781,9 @@ fn run_engine_pool(
         let record = serde_json::json!({
             "status": "complete",
             "operation": "benchmark-pool",
+            "requested_profile": requested_profile.name(),
+            "kite2_fallback_reason": null,
+            "control_version": env!("CARGO_PKG_VERSION"),
             "profile": profile.name(),
             "seed": seed,
             "engines_executed": engines,
@@ -672,7 +795,8 @@ fn run_engine_pool(
         return crate::write_output(output, |poses, run| {
             fs::write(poses, &combined_sdf).map_err(|e| e.to_string())?;
             fs::write(run, serde_json::to_vec_pretty(&record).map_err(|e| e.to_string())?)
-                .map_err(|e| e.to_string())
+                .map_err(|e| e.to_string())?;
+            save_pocket()
         });
     }
 
@@ -751,16 +875,14 @@ fn run_engine_pool(
         writeln!(text_rows, "{cnn_rank:>4}  {engine:<10}  {engine_rank:>11}  {ens:>9.4}  {mean_affinity:>9.3}").unwrap();
         writeln!(csv, "{cnn_rank},{engine},{engine_rank},{ens},{dense},{dense_pt},{crossdock},{mean_affinity},{aff_dense},{aff_dense_pt},{aff_crossdock}").unwrap();
         sdf.push_str(&entry.molblock);
-        writeln!(
-            sdf,
-            ">  <KITE3_SOURCE_ENGINE>\n{}\n\n>  <KITE3_ENGINE_RANK>\n{}\n\n>  <KITE3_NATIVE_SCORE>\n{:.5}\n\n>  <KITE3_NATIVE_RANK>\n{}\n\n>  <KITE3_SCORE>\n{:.4}\n",
-            entry.source_engine,
-            entry.engine_rank,
-            entry.native_score,
-            entry.pool_index,
-            entry.native_score,
-        )
-        .unwrap();
+        writeln!(sdf, ">  <KITE3_SOURCE_ENGINE>\n{engine}\n\n>  <KITE3_ENGINE_RANK>\n{engine_rank}\n").unwrap();
+        if let Some(score) = entry.native_score {
+            writeln!(sdf, ">  <KITE3_NATIVE_SCORE>\n{score:.5}\n").unwrap();
+        }
+        writeln!(sdf, ">  <KITE3_NATIVE_RANK>\n{}\n", entry.pool_index).unwrap();
+        if let Some(score) = entry.native_score {
+            writeln!(sdf, ">  <KITE3_SCORE>\n{score:.4}\n").unwrap();
+        }
         if let Some(rr) = entry.kite3_rerank_score {
             writeln!(sdf, ">  <KITE3_RERANK_SCORE>\n{rr:.4}\n").unwrap();
         }
@@ -811,7 +933,8 @@ fn run_engine_pool(
         })
         .collect();
 
-    let pose_counts: std::collections::BTreeMap<_, _> = Profile::ENGINES
+    let count_engines: &[&str] = if profile == Profile::ApexPlus { profile.engines() } else { &Profile::ENGINES };
+    let pose_counts: std::collections::BTreeMap<_, _> = count_engines
         .iter()
         .map(|&name| (name, pool.iter().filter(|pose| pose.source_engine == name).count()))
         .collect();
@@ -844,6 +967,9 @@ fn run_engine_pool(
             "complex_file": "complex_top1.pdb",
             "results_text": "results.txt",
             "results_csv": "results.csv",
+            "requested_profile": requested_profile.name(),
+            "kite2_fallback_reason": null,
+            "control_version": env!("CARGO_PKG_VERSION"),
             "profile": profile.name(),
             "search_budget": search_budget,
             "engines_executed": engines,
@@ -883,7 +1009,13 @@ fn run_engine_pool(
             "elapsed_seconds": elapsed_seconds,
         });
         let json = serde_json::to_vec_pretty(&record).map_err(|e| e.to_string())?;
-        fs::write(run_path, json).map_err(|e| e.to_string())
+        fs::write(run_path, json).map_err(|e| e.to_string())?;
+        #[cfg(target_os = "linux")]
+        if let Some(generated) = &kite2 {
+            fs::write(output.join("kite2_poses.sdf"), &generated.sdf).map_err(|e| e.to_string())?;
+            fs::write(output.join("kite2_result.json"), &generated.result_json).map_err(|e| e.to_string())?;
+        }
+        save_pocket()
     })?;
     progress.done();
     progress.show("Complete");

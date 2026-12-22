@@ -4,9 +4,9 @@ version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
 publish = false
-description = "SDF ligand preparation and KITE CNN channel typing"
+description = "Pure-Rust std-only SDF V2000 ligand atom typing matching GNINA v1.3.3 (smina atom types, CNN ligand channels 14..27, radii, grid centre)"
 
+# Standalone crate, no dependencies at all (std only).
 [workspace]
 
 [dependencies]
-apex_ga = { path = "../apex_ga", default-features = false }

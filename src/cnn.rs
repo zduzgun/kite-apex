@@ -2,7 +2,6 @@ use crate::parity::{Case, Pose, Scores, MODELS};
 use anyhow::{anyhow, bail, ensure, Context};
 use kite3_voxel::{voxelize_into, GridAtom, CHANNELS, DIM, TOTAL_VOXELS};
 use serde::Deserialize;
-use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeSet,
     fs,
@@ -13,33 +12,11 @@ use std::{
 use tract_onnx::prelude::*;
 
 const SHAPE: [usize; 5] = [1, CHANNELS, DIM, DIM, DIM];
-const MODEL_SUFFIX: &str = ".logits.opset17.onnx";
-const MODEL_SHA256: [&str; 3] = [
-    "ab730f132c61cf762945305af797b019eaa7af073202f3ea6c329ad0a6f1e6b1",
-    "eec7cc4ae2c9634b7e84fd79d80f8f539e8cff4ddb1f5980009a26407a380209",
-    "0fe69f43804d915df36d705808ee5960f92d12d7d147e5d421ed7599063a77c0",
+const WEIGHTS: [&[u8]; 3] = [
+    include_bytes!("../assets/gnina-1.3.3/dense_1_3.logits.opset17.onnx"),
+    include_bytes!("../assets/gnina-1.3.3/dense_1_3_PT_KD_3.logits.opset17.onnx"),
+    include_bytes!("../assets/gnina-1.3.3/crossdock_default2018_KD_4.logits.opset17.onnx"),
 ];
-
-fn read_weights() -> TractResult<[Vec<u8>; 3]> {
-    let directory = match std::env::var_os("KITE_CNN_MODEL_DIR").filter(|s| !s.is_empty()) {
-        Some(directory) => PathBuf::from(directory),
-        None => std::env::current_exe()?
-            .parent()
-            .context("cannot locate the executable folder")?
-            .join("models"),
-    };
-    let read = |index: usize| -> TractResult<Vec<u8>> {
-        let name = MODELS[index];
-        let path = directory.join(format!("{name}{MODEL_SUFFIX}"));
-        let bytes = fs::read(&path).with_context(|| {
-            format!("Cannot read CNN model {}. Set KITE_CNN_MODEL_DIR to the folder containing the three ONNX models.", path.display())
-        })?;
-        ensure!(format!("{:x}", Sha256::digest(&bytes)) == MODEL_SHA256[index],
-            "CNN model SHA-256 mismatch for {}", path.display());
-        Ok(bytes)
-    };
-    Ok([read(0)?, read(1)?, read(2)?])
-}
 
 pub(crate) enum Ensemble {
     Cpu(CpuEnsemble),
@@ -51,13 +28,8 @@ pub(crate) struct CpuEnsemble([Arc<TypedRunnableModel>; 3]);
 
 impl CpuEnsemble {
     pub(crate) fn load() -> TractResult<Self> {
-        let weights = read_weights()?;
-        Self::from_weights(weights.each_ref().map(Vec::as_slice))
-    }
-
-    fn from_weights(weights: [&[u8]; 3]) -> TractResult<Self> {
-        let mut models = Vec::with_capacity(weights.len());
-        for (name, source) in MODELS.into_iter().zip(weights) {
+        let mut models = Vec::with_capacity(WEIGHTS.len());
+        for (name, source) in MODELS.into_iter().zip(WEIGHTS) {
             let model = tract_onnx::onnx()
                 .model_for_read(&mut Cursor::new(source))?
                 .with_input_fact(0, f32::fact(SHAPE).into())?
@@ -84,15 +56,10 @@ impl Ensemble {
             return Self::load().map(|models| (models, None));
         }
         #[cfg(feature = "cuda-cnn")]
-        let weights = read_weights()?;
-        #[cfg(feature = "cuda-cnn")]
-        let weights = weights.each_ref().map(Vec::as_slice);
-        #[cfg(feature = "cuda-cnn")]
-        match crate::cuda::Models::load(MODELS, weights) {
+        match crate::cuda::Models::load(MODELS, WEIGHTS) {
             Ok(models) => return Ok((Self::Cuda(models), None)),
             Err(error) if device == Device::Cuda => return Err(error),
-            Err(error) => return CpuEnsemble::from_weights(weights)
-                .map(|models| (Self::Cpu(models), Some(format!("{error:#}")))),
+            Err(error) => return Self::load().map(|models| (models, Some(format!("{error:#}")))),
         }
         #[cfg(not(feature = "cuda-cnn"))]
         {

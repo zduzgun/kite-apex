@@ -641,12 +641,6 @@ pub fn search_files(
     })
 }
 
-/// Verify that the external MMFF94 data can be loaded before starting a search.
-#[cfg(feature = "mmff94")]
-pub fn validate_mmff94_data() -> Result<(), String> {
-    mmff_params::load_tables().map(|_| ())
-}
-
 /// End-to-end pure-Rust KITE-GA search with MMFF94 ligand torsion potentials, exact final grid-free PLP
 /// candidate rescoring before clustering, and caller-supplied heavy-atom symmetry maps.
 ///

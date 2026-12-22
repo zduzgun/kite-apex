@@ -7,6 +7,3 @@ license = "Apache-2.0"
 
 [features]
 search-profile = []
-
-[dependencies]
-carbon_pdb_typing = { path = "../kite3_pdb_typing" }

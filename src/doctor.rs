@@ -55,7 +55,7 @@ fn probe(device: Device) -> anyhow::Result<(&'static str, Option<String>)> {
 
 pub(crate) fn run(args: &[OsString]) -> Result<(), String> {
     if matches!(args, [flag] if flag == "--help" || flag == "-h") {
-        println!("{USAGE}\nTests the three ONNX models with a synthetic grid. Defaults match kite dock.");
+        println!("{USAGE}\nTests the three embedded CNNs with a synthetic grid. Defaults match kite dock.");
         return Ok(());
     }
     let (options, json) = parse(args)?;

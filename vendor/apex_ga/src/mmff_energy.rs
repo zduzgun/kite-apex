@@ -28,7 +28,6 @@ pub(crate) fn build_table(
         return Ok(table);
     }
     let types = crate::mmff_types::atom_types(mol, perception)?;
-    let tables = crate::mmff_params::load_tables()?;
     // Preserve the original SDF bond insertion order. Summing by atom index
     // changes the last bits of some rows and can alter GA tie breaking.
     let mut neighbors = vec![Vec::new(); mol.atoms.len()];
@@ -44,7 +43,7 @@ pub(crate) fn build_table(
             for &l in neighbors[k].iter().filter(|&&l| l != j) {
                 let quartet = [i, j, k, l];
                 // RDKit omits a term when none of its MMFF lookup levels supplies parameters.
-                if let Some(v) = crate::mmff_params::torsion_parameters(tables, mol, perception, &types, quartet) {
+                if let Some(v) = crate::mmff_params::torsion_parameters(mol, perception, &types, quartet) {
                     let [a, b, c, d] = quartet.map(|atom| mol.atoms[atom].xyz);
                     add_term(row, dihedral(a, b, c, d), v);
                 }

@@ -1,5 +1,3 @@
-//! Adapted from Meeko 0.8.0 (Forli Lab). See LICENSE-MEEKO.txt for LGPL 2.1 terms.
-//! The Rust translation and KITE-GA integration modify the upstream preparation logic.
 //! Torsion tree of the original KITE-GA ligand input, derived from the molecule the way Meeko 0.8.0 derives it for
 //! `MoleculePreparation(rigid_macrocycles=True)` followed by `Ligand.from_files` (which reads the BRANCH lines):
 //!

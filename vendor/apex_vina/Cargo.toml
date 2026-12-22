@@ -9,7 +9,6 @@ description = "Pure-Rust fresh-pose physical docking engine implementing QuickVi
 [workspace]
 
 [dependencies]
-carbon_pdb_typing = { path = "../kite3_pdb_typing" }
 
 [[bin]]
 name = "apex_vina_cli"

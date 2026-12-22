@@ -1,0 +1,35 @@
+//! Embedded MMFF94 parameter tables (`MMFFArom`, `MMFFDef`, `MMFFProp`, `MMFFTor`)
+//! extracted from RDKit `Release_2025_09_4` (`Code/ForceField/MMFF/Params.cpp`,
+//! SHA-256 `91af3ffd45515712bb787d2c14c4a1c890367fc15e1a71b1d1782a60a0e34b7f`,
+//! BSD 3-Clause license, see `LICENSE-RDKIT.txt`).
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct MmffProp {
+    pub atno: u8,
+    pub crd: u8,
+    pub val: u8,
+    pub pilp: u8,
+    pub mltb: u8,
+    pub arom: u8,
+    pub linh: u8,
+    pub sbmb: u8,
+}
+
+pub(super) const MMFF_AROM_TYPES: [u8; 17] = [
+@@AROM@@
+];
+
+/// Direct `0..=99` lookup of MMFF atom-type equivalence levels `[eq2, eq3, eq4, eq5]` (`MMFFDEF.PAR`).
+pub(super) const MMFF_DEF: [Option<[u8; 4]>; 100] = [
+@@DEF@@
+];
+
+/// Direct `0..=99` lookup of MMFF atom-type properties (`MMFFPROP.PAR`).
+pub(super) const MMFF_PROP: [Option<MmffProp>; 100] = [
+@@PROP@@
+];
+
+/// Sorted `(j_type, k_type, i_type, l_type, tor_type)` keys and `[V1, V2, V3]` (`kcal/mol`) from `MMFFTOR.PAR` (MMFF94).
+pub(super) const MMFF_TOR_94: [([u8; 5], [f64; 3]); 926] = [
+@@TOR@@
+];
