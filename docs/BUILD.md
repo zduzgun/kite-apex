@@ -1,5 +1,7 @@
 # Native chemistry development build
 
+For Apple Silicon, use the [Metal build and checks](../METAL.md). The following instructions cover the inherited non-Metal paths.
+
 Use the Cargo root and [runtime requirements](../README.md). Rust 1.99.1 with the x86_64-unknown-linux-gnu target was used for local type checking. Provide a suitable native toolchain for linking on your target.
 
 ```sh

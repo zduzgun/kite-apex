@@ -7,3 +7,11 @@ mmff94-rdkit-*.json
 *.pt
 *.pth
 *.safetensors
+
+# Private build inputs, runtime output and developer binaries
+*.kaff
+*.kaff2
+/macos-arm64/
+/kite
+/kite2-metal
+__pycache__/

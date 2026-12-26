@@ -1,39 +1,66 @@
-# KITE Apex+ native chemistry candidate
+![A child flying a kite](assets/readme/kite-apex-cover.png)
 
-**Private experimental source.** Version 1.0.0-rc.3.native.4. The V7 control remains the scientific reference. This version has no certified F_Bench Top1 result.
+# KITE Apex and Apex+ on Apple Silicon
 
-## Native.4 configuration
+**Private development branch · 1.0.0-rc.3.native.5.metal.1**
 
-Read the [native.4 scope and build guide](NATIVE4.md). The raw preparation changes are active with native-h-relax. QVina2 and KITE-GA construct the peptide sites in Rust. KITE-GA retains relaxed ligand hydrogens, while QVina2 uses the heavy-atom input with polar-site counting and search-frame conversion. The earlier archived input controls remain available for testing.
+This branch adds a Metal backend to the native.5 code. Apex uses the CPU for KITE3, QVina2.1, GNINA and KITE-GA search. On a supported Mac the GPU runs GNINA preselection and ranks the combined pool with the same three networks. Apex+ can also sample candidates with a separate KITE2 Metal process.
 
-## Inherited native.3 configuration
+The [V7 sources and study versions](https://github.com/zduzgun/kite-apex/tree/main#f_bench-v7-study-versions) remain frozen. The Mac checks measure agreement between two CNN backends within this build. They do not establish F_Bench accuracy or equivalence to the V7 study builds.
 
-Read [the native preparation and build guide](NATIVE3.md) first. The tested raw-ligand path uses the optional native-h-relax feature with a local Chematic FF type correction. It keeps supplied coordinates fixed, optimizes added hydrogen sites and passes only the new polar sites to GNINA. Geometry-only builds retain an approximate completion path. The receptor model uses local geometry and component conventions developed on the regression set.
+[Build and runtime details](METAL.md) · [Model preparation](MODELS.md) · [Paired validation](docs/METAL-VALIDATION.md) · [Historical guide](https://github.com/zduzgun/kite-apex/tree/main)
 
-## What the Rust code computes
+## Quick start
 
-* The SDF graph, implicit polar sites, aromaticity, coordinates and CNN channels come from the input atoms and bonds. The receptor features come from PDB atoms, residue names, charges and local geometry. No per-pose chemistry file, receptor patch map, case identifier or external chemical preparation executable is required for these transformations.
-* The GNINA arm performs refinement, three-CNN preselection and diversity filtering even for raw Apex inputs. The search and the shared ranking have separate feature conventions. The shared CNN path uses the same coordinate-frame order with or without optional prepared inputs.
-* Native KITE-GA constructs a rotor tree when a prepared tree is absent. The optional PDBQT path remains available to reproduce older controls.
-* Apex+ uses an external KITE2 launcher on Linux. Verified E_NO_VALID_SAMPLE and E_RES_NUMBERING reports with the expected seed and exit code continue with the four native Apex engines in the same process. Other errors propagate.
-* The new chemistry code does not require Open Babel or archived preparation tables at runtime. This does not cover generation of a new 3D structure, synthesis of training weights or KITE2 sampling.
+Use a native arm64 shell with Rust, Cargo and Xcode Command Line Tools. The deployment target is macOS 13.2. Testing used an Apple M5 Max. The default build reads four local files. No model weights or MMFF94 parameter files are distributed on this branch.
 
-## Building and using the candidate
+1. Prepare the three pinned `.logits.opset17.onnx` files and the MMFF94 JSON using [MODELS.md](MODELS.md). Place all four files in the ignored `models/` directory at the repository root.
+2. From this checkout, run the following commands. The build helper expects a new destination. The example archive is already in the repository.
 
-Use this directory as the Cargo root. See [the build notes](docs/BUILD.md) and [the model notes](MODELS.md). Supply the three verified ONNX files in KITE_CNN_MODEL_DIR and the MMFF94 file in KITE_MMFF94_DATA when using KITE-GA. Model files, MMFF94 data and the external launcher are excluded from this source archive. Keep the input ligand's explicit hydrogen coordinates if available.
-
-```sh
-# For the validated preparation path, build as described in NATIVE3.md first.
-target/release/kite3 type-raw receptor.pdb poses.sdf
-target/release/kite3 score receptor.pdb poses.sdf
-target/release/kite3 dock --mode apex --output-poses all receptor.pdb query.sdf config.txt apex-output
-target/release/kite3 dock --mode apex+ --kite2 /path/to/kite2 --output-poses all receptor.pdb query.sdf config.txt plus-output
+```bash
+export KITE_CNN_MODEL_DIR="$PWD/models"
+export KITE_MMFF94_DATA="$KITE_CNN_MODEL_DIR/mmff94-rdkit-2025.09.4.json"
+work="$(mktemp -d)"
+tools/build-metal.sh "$work/bin"
+"$work/bin/kite" doctor --device metal --json
+unzip -q examples/archives/KITE-Apex-example-5V8O.zip -d "$work"
+case_dir="$work/examples/5v8o"
+"$work/bin/kite" dock --mode apex --device auto \
+  "$case_dir/receptor.pdb" "$case_dir/ligand.sdf" "$case_dir/config.txt" "$work/apex"
+cat "$work/apex/results.txt"
 ```
 
-The CPU scoring path uses Rust and tract. The optional cuda-cnn feature needs an appropriate GPU runtime. Cargo check for a Linux target is a static build check. A linked release and full Linux KITE2 execution still require separate verification.
+The default export contains up to ten poses. Use `--output-poses all` for a full ranking. The highest-ranked complex is saved in `complex_top1.pdb`. The `cnn_device` and `search_budget.gnina.cnn_preselection.device` fields in `run.json` identify the CNN backends actually used. The `device` field refers to CPU search.
 
-## Limits of the local regression
+| CNN selection | Behavior |
+| --- | --- |
+| `--device auto` | Default for docking. Try Metal on a Metal-enabled Mac, with CPU retry on a reported failure. |
+| `--device metal` | Require Metal. Report an error if it is unavailable. |
+| `--device cpu` | Use the CPU Tract reference for both CNN stages. |
 
-On the development panel, three receptor stages agreed for 308 complexes. The GNINA arm was run afresh for one complex at three seeds. The 382-run comparison re-scored the shortlisted GNINA poses after reconstructing polar sites on the archived heavy-atom geometries. It preserved the shortlisted order but the individual CNN outputs were numerically different. The reference layout comparison on the archived full pools measures feature parity only. No full-panel docking or independent generalization test is implied.
+## Run Apex+
 
-License and provenance files include historical records. This private development snapshot grants no new rights to any third-party components. Distribution has not been cleared.
+Set `KITE2_BIN` to a compatible `apex-support` executable. The [tested launcher revision](https://github.com/zduzgun/kite-affinity-fast/tree/11f9b4f69bcf7f0f76f6533e89cfa13cd459dd2a) uses the unified Q8 weights. See the [optional build instructions](METAL.md#local-build). Keep the launcher's `boltz2_unified_q8_g32.kaff` file beside it. Use the TXT pocket format.
+
+```bash
+export KITE2_BIN="/absolute/path/to/kite2-metal"
+"$work/bin/kite" dock --mode apex+ --device auto --kite2 "$KITE2_BIN" \
+  "$case_dir/receptor.pdb" "$case_dir/ligand.sdf" "$case_dir/config.txt" "$work/plus"
+```
+
+KITE2 supplies unscored candidates before the four CPU engines run. A verified `E_NO_VALID_SAMPLE` or `E_RES_NUMBERING` response continues with standard Apex at the same seed. Unrecognized errors stop the run. The Mac KITE2 generator uses Metal independently of the parent CNN option. Check `kite2_result.json` after a successful five-generator run.
+
+## Check the build
+
+Run the [paired smoke test](tools/test_metal.py) with Python 3. It unpacks the existing 5V8O example in a temporary directory. It checks both CNN stages, all exported coordinates, ranks, the three predictions per head and the Top1 complex. The second invocation also exercises the external sampler.
+
+```bash
+python3 tools/test_metal.py "$work/bin/kite"
+python3 tools/test_metal.py "$work/bin/kite" --kite2 "$KITE2_BIN"
+```
+
+For the hardware boundary test, follow [the test instructions](METAL.md#checks). See [the measured pilot](docs/METAL-VALIDATION.md) for numerical tolerances, timing conditions and scope.
+
+## Source and distribution
+
+Keep the repository private. See [licensing](LICENSING.md), [notices](NOTICE), [provenance](PROVENANCE.md) and [relinking](RELINKING.md). The older [native.3](NATIVE3.md) and [native.4](NATIVE4.md) notes preserve earlier experiments. The Metal build helper uses the locked Cargo dependencies, without the optional local type-48 crate override described there. Public redistribution of a self-contained binary needs a separate rights review.

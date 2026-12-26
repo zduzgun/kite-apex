@@ -6,7 +6,16 @@ This local candidate starts from native.5 and adds the Cargo feature `metal-cnn`
 
 Use a native Apple Silicon shell with Xcode Command Line Tools, Rust and the locked Cargo dependency set. Run `tools/build-metal.sh /absolute/new/output`. By default, place the three pinned models in `models/` beside the binary or set `KITE_CNN_MODEL_DIR`. Provide the MMFF94 parameters as described in the native.5 source. To embed all four files for private use, set `KITE_EMBEDDED_DATA_DIR` to a folder containing the three ONNX files and `mmff94-rdkit-2025.09.4.json` before building. The names and digests are in `MODELS.md` and `vendor/apex_ga/src/mmff_params_tables.rs`.
 
-The optional external generator is the `kite-apex-plus-aff` target from the local kite-affinity-fast tree, snapshot `11f9b4f69bcf7f0f76f6533e89cfa13cd459dd2a`. To build the extra process, set `KITE2_SOURCE` to that checkout and `KITE2_Q8` to the **unified** Q8 bundle. The standalone affinity-only weights do not include the pose generator. Keep the launcher and its sidecar file together. Set `KITE2_BIN` to the launcher's absolute path or pass `--kite2 PATH` to `dock`. An existing `KITE_AFFINITY_WEIGHTS` environment variable can override the launcher's sidecar lookup.
+The optional external generator is the `kite-apex-plus-aff` target from [kite-affinity-fast at 11f9b4f](https://github.com/zduzgun/kite-affinity-fast/tree/11f9b4f69bcf7f0f76f6533e89cfa13cd459dd2a). To build the extra process, set `KITE2_SOURCE` to that checkout and `KITE2_Q8` to the **unified** Q8 bundle. The standalone affinity-only weights do not include the pose generator. Keep the launcher and its sidecar file together. Set `KITE2_BIN` to the launcher's absolute path or pass `--kite2 PATH` to `dock`. An existing `KITE_AFFINITY_WEIGHTS` environment variable can override the launcher's sidecar lookup.
+
+For a local build that includes the additional launcher, set both variables before calling the same helper. The destination must be new. The helper checks the unified Q8 bundle against SHA-256 `917ac5ca22de1bd6b760e0d31a71b10b14eeb4ebf26d18a0776806dc49775c96`.
+
+```bash
+export KITE2_SOURCE=/absolute/path/to/kite-affinity-fast
+export KITE2_Q8=/absolute/path/to/boltz2_unified_q8_g32.kaff
+tools/build-metal.sh /absolute/new/output
+export KITE2_BIN=/absolute/new/output/kite2-metal
+```
 
 ## Scope
 
@@ -19,11 +28,11 @@ The optional external generator is the `kite-apex-plus-aff` target from the loca
 
 ## Checks
 
-With the four local data files configured for embedding, run the GPU test on a real Mac.
+With the four external data files configured as in the [quick start](README.md#quick-start), run the GPU test on a real Mac. For the private embedded build also set KITE_EMBEDDED_DATA_DIR and add `standalone-cpu` to the feature list.
 
 ```bash
 MACOSX_DEPLOYMENT_TARGET=13.2 cargo test --release --locked \
-  --features standalone-cpu,benchmark-controls,native-h-relax,metal-cnn \
+  --features benchmark-controls,native-h-relax,metal-cnn \
   -- --include-ignored --nocapture
 ```
 

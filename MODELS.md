@@ -27,3 +27,15 @@ Conversion uses ONNX opset 17 and retains the pose logits before
 LogSoftmax and the affinity output. The Rust loader requires the exact
 output hashes in the table. Other conversion environments can
 produce different bytes even when their predictions agree.
+
+## Local MMFF94 input for the Metal branch
+
+Place a local copy of [RDKit Release_2025_09_4 Params.cpp](https://raw.githubusercontent.com/rdkit/rdkit/Release_2025_09_4/Code/ForceField/MMFF/Params.cpp) in the repository root. The preparation tool checks the source hash. It only creates a new output file.
+
+```bash
+mkdir -p models
+python3 tools/prepare_mmff94_data.py Params.cpp models/mmff94-rdkit-2025.09.4.json
+shasum -a 256 models/mmff94-rdkit-2025.09.4.json
+```
+
+Expected JSON SHA-256 is `f549dac8d5b20d2358beee200139b074f669bc24c494c3ecdd86996b6b48d29f`. The GNINA files and this JSON can remain external. The additional KITE2 weights belong to the separate generator described in [METAL.md](METAL.md).
