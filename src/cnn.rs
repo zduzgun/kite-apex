@@ -20,8 +20,30 @@ const MODEL_SHA256: [&str; 3] = [
     "0fe69f43804d915df36d705808ee5960f92d12d7d147e5d421ed7599063a77c0",
 ];
 
+fn validate_weight(index: usize, bytes: Vec<u8>, source: &str) -> TractResult<Vec<u8>> {
+    ensure!(
+        format!("{:x}", Sha256::digest(&bytes)) == MODEL_SHA256[index],
+        "CNN model SHA-256 mismatch for {source}"
+    );
+    Ok(bytes)
+}
+
 fn read_weights() -> TractResult<[Vec<u8>; 3]> {
-    let directory = match std::env::var_os("KITE_CNN_MODEL_DIR").filter(|s| !s.is_empty()) {
+    let override_dir = std::env::var_os("KITE_CNN_MODEL_DIR").filter(|s| !s.is_empty());
+    #[cfg(feature = "standalone-cpu")]
+    if override_dir.is_none() {
+        let embedded: [&[u8]; 3] = [
+            include_bytes!(concat!(env!("KITE_EMBEDDED_DATA_DIR"), "/dense_1_3.logits.opset17.onnx")),
+            include_bytes!(concat!(env!("KITE_EMBEDDED_DATA_DIR"), "/dense_1_3_PT_KD_3.logits.opset17.onnx")),
+            include_bytes!(concat!(env!("KITE_EMBEDDED_DATA_DIR"), "/crossdock_default2018_KD_4.logits.opset17.onnx")),
+        ];
+        let read = |index: usize| {
+            validate_weight(index, embedded[index].to_vec(), MODELS[index])
+        };
+        return Ok([read(0)?, read(1)?, read(2)?]);
+    }
+
+    let directory = match override_dir {
         Some(directory) => PathBuf::from(directory),
         None => std::env::current_exe()?
             .parent()
@@ -34,9 +56,7 @@ fn read_weights() -> TractResult<[Vec<u8>; 3]> {
         let bytes = fs::read(&path).with_context(|| {
             format!("Cannot read CNN model {}. Set KITE_CNN_MODEL_DIR to the folder containing the three ONNX models.", path.display())
         })?;
-        ensure!(format!("{:x}", Sha256::digest(&bytes)) == MODEL_SHA256[index],
-            "CNN model SHA-256 mismatch for {}", path.display());
-        Ok(bytes)
+        validate_weight(index, bytes, &path.display().to_string())
     };
     Ok([read(0)?, read(1)?, read(2)?])
 }

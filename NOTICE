@@ -1,19 +1,16 @@
-KITE Apex 1.0.0-alpha.5
-Copyright 2026 KITE contributors.
+Native chemistry development candidate 1.0.0-rc.3.native.3, 2026-12-23. The native branch derives ligand polar sites, aromaticity and PDB receptor features at runtime. It uses no per-case preparation archive. It adds GNINA raw PDB preselection and a shared final layout, native KITE-GA rotor-tree selection, and in-process four-engine fallback for two verified KITE2 outcomes. The KITE2 launcher, GNINA weights, separate KITE-GA MMFF94 data and historical reference files are excluded from this source archive.
 
-The original KITE portions are available under Apache-2.0. All vendor
-components retain their applicable upstream notices and terms.
+Private native-h-relax build. The two additional direct dependencies are chematic-core and chematic-ff 1.3.12. The build helper under tools creates a separate copy of chematic-ff with the type-48 hydrogen correction. A resulting executable can contain MMFF94 parameter data from the dependency. Review data provenance, modification notices, redistribution rights and all transitive licenses before any release. This source bundle does not include that crate or give distribution clearance for its data. See NATIVE3.md.
 
-This product includes a Rust adaptation of Meeko 0.8.0 under LGPL 2.1.
-The Windows binary additionally includes GNU libc derived math under
-LGPL-2.1-or-later and attributed Sun fdlibm routines. Recipients can
-modify those parts and rebuild the program, including reverse engineering
-to debug such modifications under LGPL 2.1 section 6. See RELINKING.md.
+The documentation below records earlier versions. Their verification and distribution status cannot be assumed for this candidate.
 
-For GNINA, libmolgrid, QVina, RDKit, LAPACK, OpenBLAS, Boost, the O’Neill
-and NumPy SeedSequence, and Arm see PROVENANCE.md and the vendor notices.
+KITE Apex | Copyright 2026 KITE contributors.
+F_Bench prepared-input edition, 2026-12-13. The original search and scoring code uses the supplied ligand branches and system math. The Meeko adaptation, Windows glibc adaptations and embedded model and parameter data are excluded. Third-party rights and all prior grants remain in force.
 
-Windows math includes portions of glibc with notices in the matching source.
+
+Earlier Apache-2.0 grants remain in effect on the covered portions. See the vendor notices for GNINA, libmolgrid, QVina, RDKit, LAPACK, OpenBLAS, Boost, NumPy, O’Neill and Arm.
+
+Historical credits for the reference builds only:
 The Sun fdlibm notice retained in the Windows math adaptation reads:
 
 Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
@@ -26,3 +23,9 @@ is preserved.
 The expm1 polynomial ordering was modified by Naohiko Shimizu/Tokai
 University, Japan, 1997/08/25. Fused operations below follow glibc's
 x86-64 FMA implementation as selected on the Linux reference CPU.
+
+Local standalone CPU prototype
+The standalone-cpu build embeds the three GNINA v1.3.3 ONNX files and the
+RDKit-derived MMFF94 parameter data for internal evaluation. The base source
+archive and standalone patch contain no model weights or MMFF94 table data.
+The redistribution basis for these embedded data remains unconfirmed.

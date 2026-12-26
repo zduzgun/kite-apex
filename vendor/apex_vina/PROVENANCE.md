@@ -27,7 +27,7 @@ Zero GPL / OpenBabel / RDKit / Python / external binary dependencies are linked 
    - Pinned commit: `6fe1ce2bb9c35c8067de9f49bb9169857dfbad70`
    - Upstream license for `gninasrc/lib/` empirical search: `Apache-2.0` (OpenBabel chemical I/O in `gnina` is **not** used; `apex_vina` parses raw `.pdb` and `.sdf` V2000 directly in pure Rust).
    - Local reference binary audited for `1e-5 kcal/mol` empirical term & affinity verification (`--score_only --cnn_scoring none`):
-     - Path (WSL): `/home/zekeriya/kite2_wsl/bin/gnina-1.3.3/gnina`
+     - Path (WSL): `gnina-1.3.3/gnina`
      - SHA-256: `3340c1f49cd3c7c84d8699182a1c6af13c7fa2a22448d1204640446106f72172`
    - Ported algorithmic components:
      - Shared XS physical scoring, `0.375 Å` trilinear grid cache, and kinematic torsion tree (`src/xs.rs`, `src/prep.rs`, `src/grid.rs`).

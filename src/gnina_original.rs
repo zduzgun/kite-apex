@@ -1,4 +1,4 @@
-//! Original GNINA v1.3.3 pose pipeline with the three ONNX models (isolated, DEV parity work).
+//! Original GNINA v1.3.3 pose pipeline with the three embedded CNNs (isolated, DEV parity work).
 //!
 //! The original workflow keeps the ligand exactly as supplied (explicit hydrogens, V2000 or V3000
 //! coordinates at full precision) up to the CNN input, refines the whole merged pool, scores every
@@ -65,19 +65,62 @@ pub(crate) fn pipeline_with_seed(
     if parsed.len() != 1 {
         return Err("gnina-original expects a single ligand record".into());
     }
-    let template = parsed.remove(0);
+    let raw_input = cnn_receptor_pdb == Some(receptor_pdbqt);
+    let mut template = parsed.remove(0);
+    let prep_started = Instant::now();
+    #[cfg(feature="native-h-relax")]
+    let mut polar_fit = None;
+    if raw_input {
+        #[cfg(feature="native-h-relax")]
+        {
+            let (prepared, gradient, trials) = template.relax_polar_h()?;
+            template = prepared;
+            polar_fit = Some((gradient,trials));
+        }
+        #[cfg(not(feature="native-h-relax"))]
+        { template = template.with_search_hydrogens()?; }
+    }
+    let prep_seconds = prep_started.elapsed().as_secs_f64();
     let (receptor_atoms, typing) = match cnn_receptor_pdb {
+        Some(pdb) if pdb == receptor_pdbqt => {
+            let typed = kite3_pdb_typing::type_receptor_for_preselection(&raw::read_text(pdb)?)?;
+            if typed.is_empty() {
+                return Err("no receptor atoms available for GNINA preselection".into());
+            }
+            let atoms = typed.into_iter().map(|a| kite3_voxel::GridAtom {
+                xyz: a.xyz, channel: a.channel, radius: a.radius,
+            }).collect();
+            (atoms, "pdb")
+        }
         Some(pdb) => (raw::receptor_atoms(&raw::read_text(pdb)?)?, "pdb"),
         None => (raw::receptor_atoms_pdbqt(&raw::read_text(receptor_pdbqt)?)?, "pdbqt"),
     };
 
     let t_search = Instant::now();
-    let gnina = gnina_cpu::search_with_workers(receptor_pdbqt, ligand, bounds, seed, POOL_MODES, workers)
+    let gnina = if raw_input {
+        let atoms = template.atoms.iter().map(|a| (a.element, a.xyz, a.charge)).collect::<Vec<_>>();
+        let bonds = template.bonds.iter().map(|b| (b.a, b.b, b.order)).collect::<Vec<_>>();
+        gnina_cpu::search_graph(receptor_pdbqt, &atoms, &bonds, bounds, seed, POOL_MODES, workers)
+    } else {
+        gnina_cpu::search_with_workers(receptor_pdbqt, ligand, bounds, seed, POOL_MODES, workers)
+    }
         .map_err(|e| format!("gnina search failed: {e}"))?;
     let search_seconds = t_search.elapsed().as_secs_f64();
     let diagnostics: serde_json::Value =
         serde_json::from_str(&gnina.diagnostics).map_err(|e| e.to_string())?;
 
+    let mut diagnostics=diagnostics;
+    if let Some(map)=diagnostics.as_object_mut() {
+        map.insert("template_seconds".into(),serde_json::json!(prep_seconds));
+        #[cfg(feature="native-h-relax")]
+        if let Some((gradient,trials))=polar_fit {
+            map.insert("polar_h_fit".into(),serde_json::json!({
+                "method":"mmff94-fixed-input-v1", "trials":trials,
+                "residual":gradient, "evaluated":trials>0,
+                "stationary":trials>0 && gradient<0.05
+            }));
+        }
+    }
     let t_cnn = Instant::now();
     let models = CpuEnsemble::load().map_err(|e| format!("{e:#}"))?;
     let cnn_pose_workers = raw::cpu_pose_workers(workers, gnina.refined.len());

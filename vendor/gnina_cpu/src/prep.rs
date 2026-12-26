@@ -628,6 +628,12 @@ pub fn parse_receptor_str(
         ([f64::NEG_INFINITY; 3], [f64::INFINITY; 3])
     };
 
+    let contacts=if !is_pdbqt{
+        use carbon_pdb_typing::search_chem::{Site,contact_channels};
+        let sites=kept_raw.iter().map(|a|Site{xyz:a.xyz,res:a.res_idx,
+         kind:&a.res_name,name:&a.atom_name,oxygen:a.z==8,explicit:res_has_explicit_h[a.res_idx]}).collect::<Vec<_>>();
+        contact_channels(&sites,&adj)
+    }else{Vec::new()};
     let mut out = Vec::with_capacity(kept_raw.len());
     for (i, a) in kept_raw.iter().enumerate() {
         if a.z == 1 {
@@ -649,6 +655,7 @@ pub fn parse_receptor_str(
             &adj,
             res_has_explicit_h[a.res_idx],
         );
+        let xs=if !is_pdbqt && contacts[i] && matches!(xs,AtomXs::OA) { AtomXs::ODA }else{xs};
         out.push(ReceptorAtom { xyz: a.xyz, xs });
     }
 
@@ -1167,6 +1174,28 @@ fn classify_receptor_heavy_atom(
         };
     }
 
+    // Terminal backbone amines use the amine search feature where a
+    // non-peptide cap interrupts the continuous amino acid segment.
+    if atom.z==7 && !atom.is_hetatm && atom.atom_name=="N" && !res_has_explicit_h
+        && atom.res_name!="PRO" && atom.formal_charge>=0
+        && nbrs.iter().any(|&j|atoms[j].res_idx==atom.res_idx && atoms[j].atom_name=="CA")
+        && nbrs.iter().all(|&j|atoms[j].res_idx==atom.res_idx ||
+            (atoms[j].is_hetatm && (atoms[j].atom_name!="C" || atoms[j].res_name=="ACE"))) {
+        return AtomXs::NDA;
+    }
+    if atom.formal_charge == 0 && !res_has_explicit_h {
+        if let Some(donor) = carbon_pdb_typing::search_chem::donor(
+            &atom.res_name, &atom.atom_name, atom.z,
+        ) {
+            match atom.z {
+                8 => return if donor { AtomXs::ODA } else { AtomXs::OA },
+                7 if matches!((atom.res_name.as_str(), atom.atom_name.as_str()),
+                    ("ANP", "N3B") | ("HRG", "NH1")) => return AtomXs::NDA,
+                7 if donor => return AtomXs::ND,
+                _ => {}
+            }
+        }
+    }
     match atom.z {
         6 => {
             if nbrs.iter().any(|&j| is_ad_heteroatom_z(atoms[j].z)) {
@@ -1220,6 +1249,11 @@ fn rec_nitrogen_is_donor(
         return !(res == "PRO" && heavy_deg >= 3);
     }
     if !atom.is_hetatm {
+        // The search expects epsilon-protonated neutral histidine if the
+        // input does not specify the tautomer. Preserve explicit side-chain H.
+        if res == "HIS" && matches!(name, "NE2" | "ND1") {
+            return !res_has_explicit_h && name == "NE2";
+        }
         match (res, name) {
             ("LYS", "NZ")
             | ("ARG", "NE" | "NH1" | "NH2")
@@ -1272,9 +1306,15 @@ fn rec_nitrogen_is_acceptor(
         {
             return !is_donor;
         }
-        // N-terminal primary amine (`N` with neutral sp3 lone pair) is rarely `NA` unless unprotonated; peptide/sidechain amides/Arg/Lys/Trp are `N` (`!acceptor`).
+        // Neutral free primary amine versus a peptide nitrogen.
+        if name == "N" && atom.formal_charge == 0 && is_donor {
+            let deg = nbrs.iter().filter(|&&j| atoms[j].z != 1).count();
+            return (deg == 1 || (res == "PRO" && deg == 2))
+                && nbrs.len() < 4;
+        }
         return false;
     }
+    if res == "SAH" && name == "N" && atom.formal_charge == 0 { return true; }
     // Nucleic acid ring imines (`N1, N3, N7` without H):
     if matches!(
         (res, name),
@@ -2341,10 +2381,13 @@ pub struct ScoringFrame {
     pub world_origin: [f32; 3],
 }
 
-pub fn scoring_frames(
+pub(crate) fn prepare_graph(
     atoms: &[(u8, [f64; 3], i32)],
     bonds: &[(usize, usize, u8)],
-) -> Result<Vec<ScoringFrame>, String> {
+) -> Result<PreparedLigand, String> {
+    if atoms.is_empty() || atoms.iter().any(|(_, v, _)| v.iter().any(|x| !x.is_finite())) {
+        return Err("missing atoms or invalid coordinates".into());
+    }
     if bonds.iter().any(|&(a, b, _)| a >= atoms.len() || b >= atoms.len()) {
         return Err("ligand bond index is outside the atom block".into());
     }
@@ -2355,7 +2398,14 @@ pub fn scoring_frames(
     if bonds.iter().any(|bond| bond.is_aromatic) {
         kekulize_bond_type_4(&atoms, &mut bonds);
     }
-    let ligand = build_prepared_ligand(String::new(), &atoms, &bonds, true)?;
+    build_prepared_ligand(String::new(), &atoms, &bonds, true)
+}
+
+pub fn scoring_frames(
+    atoms: &[(u8, [f64; 3], i32)],
+    bonds: &[(usize, usize, u8)],
+) -> Result<Vec<ScoringFrame>, String> {
+    let ligand = prepare_graph(atoms, bonds)?;
     let mut scratch = TreeScratch::new(&ligand);
     ligand.forward_kinematics(&Conf::reference(&ligand), &mut scratch);
     Ok(ligand.segments.iter().enumerate().map(|(index, segment)| ScoringFrame {
@@ -2627,6 +2677,19 @@ $$$$
         assert_eq!(b.heavy_atoms[0].ref_xyz[0], 0.12345678);
         assert_eq!(a.heavy_atoms[0].ref_xyz[0], 0.1235);
         assert_eq!(a.perceived_polar_h, b.perceived_polar_h);
+    }
+
+    #[test]
+    fn neutral_n_terminus_and_histidine_for_raw_search() {
+        let pdb = concat!(
+            "ATOM      1  N   ALA A   1       0.000   0.000   0.000  1.00  0.00           N  \n",
+            "ATOM      2  CA  ALA A   1       1.410   0.000   0.000  1.00  0.00           C  \n",
+            "ATOM      3  ND1 HIS A   2       6.900   0.000   0.000  1.00  0.00           N  \n",
+            "ATOM      4  NE2 HIS A   2       9.100   0.000   0.000  1.00  0.00           N  \n");
+        let a = super::parse_receptor_str(pdb, false, None).unwrap();
+        assert!(matches!(a[0].xs, super::AtomXs::NDA));
+        assert!(matches!(a[2].xs, super::AtomXs::NA));
+        assert!(matches!(a[3].xs, super::AtomXs::ND));
     }
 
     #[test]

@@ -1,3 +1,13 @@
+Native chemistry development candidate 1.0.0-rc.3.native.4, 2026-12-23. The native branch derives ligand polar sites, aromaticity and PDB receptor features at runtime. It uses no per-case preparation archive. It adds GNINA raw PDB preselection and a shared final layout, native KITE-GA rotor-tree selection, and in-process four-engine fallback for two verified KITE2 outcomes. The KITE2 launcher, GNINA weights, separate KITE-GA MMFF94 data and historical reference files are excluded from this source archive.
+
+Private native-h-relax build. The two additional direct dependencies are chematic-core and chematic-ff 1.3.12. The build helper under tools creates a separate copy of chematic-ff with the type-48 hydrogen correction. A resulting executable can contain MMFF94 parameter data from the dependency. Review data provenance, modification notices, redistribution rights and all transitive licenses before any release. This source bundle does not include that crate or give distribution clearance for its data. See NATIVE3.md.
+
+The documentation below records earlier versions. Their verification and distribution status cannot be assumed for this candidate.
+
+F_Bench prepared-input edition, 2026-12-13. The original search and scoring code uses the supplied ligand branches and system math. The Meeko adaptation, Windows glibc adaptations and embedded model and parameter data are excluded. Third-party rights and all prior grants remain in force.
+
+Historical notes for the upstream tree follow. They do not describe the component selection of this build.
+
 # Source provenance
 
 | Code | Upstream sources and notices |
@@ -8,12 +18,7 @@
 | Grid and input typing | libmolgrid v0.5.5, commit 4674cfa0835ae777c0eb9a75562bfb16e28d1bbe, supplies the mathematical grid reference. GNINA v1.3.3 supplies settings and comparison behavior. The PDB/SDF paths use independent Rust preparation and RDKit-based ligand perception. The historical comparison comments from the frozen Alpha.3 baseline were reworded for the repository review. See [source scope](docs/review/SOURCE-SCOPE.md). The inspected source and binaries have no Open Babel dependency or known embedded Open Babel tables. |
 | GA preparation and fitting | Meeko 0.8.0, RDKit Release_2025_09_4, Reference LAPACK, OpenBLAS and Boost. SeedSequence portions adapt the MIT-licensed O’Neill/NumPy implementation in numpy/random/bit_generator.pyx. See vendor/apex_ga/NOTICE.md and full license texts. |
 | Math on Windows | GNU libc 2.39 and Sun fdlibm routines in vendor/apex_math. The LGPL-derived portions compile on Windows. Linux uses system math. |
-| MMFF94 parameter data | The custom loader accepts a data file prepared locally from the user's copy of RDKit Release_2025_09_4 Params.cpp. The original database retains its Merck notices. |
-| GNINA model weights | MODELS.md records the sources and hashes. Weights are external dependencies. |
+| MMFF94 parameter data | The custom loader accepts a data file prepared locally from the user's copy of RDKit Release_2025_09_4 Params.cpp. The original database retains its Merck notices. The local standalone-cpu build embeds the hash-verified JSON file. |
+| GNINA model weights | MODELS.md records the sources and hashes. The local standalone-cpu build embeds the three verified ONNX files. |
 
 The Rust ports and external MMFF94 loader are modifications to the referenced implementations. Preserve their individual attribution and license files.
-
-## Additional Audit Notes (14 December 2026)
-
-- **Precomputed QVina 2.1 Pair Energy Table (`vendor/apex_vina/src/qvina21_pair_energies.f64`):** 2,510,424-byte IEEE-754 `f64` lookup table (`SHA-256: 052366cf12201664...` — verify exact file digest via `sha256sum vendor/apex_vina/src/qvina21_pair_energies.f64`) deterministically tabulated from the Apache-2.0 QuickVina 2.1 scoring function (`QVina/qvina` commit `0d064d4760f231ca8acec22e3cea63daa25879de`) across atom-type pairs to eliminate redundant runtime spline re-initialization.
-- **Cargo Dependency Inventory Target Scope:** Target-specific crates inactive on `x86_64` Windows and Linux builds (`crunchy`, `portable-atomic`, `portable-atomic-util`, `r-efi`, `redox_syscall`) appear in `Cargo.lock` for non-x86/RedOS/UEFI targets only and are not compiled into `x86_64-pc-windows-msvc` or `x86_64-unknown-linux-gnu` deliverables (all five carry permissive `MIT` / `Apache-2.0` licenses).

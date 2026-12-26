@@ -104,6 +104,28 @@ const SPATIAL_CELL_SIZE: f32 = 4.2; // > 1.1 * (1.75 + 1.75) = 3.85 A
 /// perception and excluded from the returned `Vec<TypedAtom>`, matching
 /// `make_coordset(..., is_ligand = false)` in `gnina/gninasrc/lib/torch_model.cpp`.
 pub fn type_receptor_pdb(pdb: &str) -> Result<Vec<TypedAtom>, String> {
+    type_pdb(pdb, PdbUsage::General)
+}
+
+/// V7 scoring input convention for the final CNN. This channel is
+/// a model feature, not an assignment of the formal charge of the residue.
+/// The search, including its empirical scoring function, is unchanged.
+pub fn type_receptor_for_cnn(pdb: &str) -> Result<Vec<TypedAtom>, String> {
+    type_pdb(pdb, PdbUsage::Ranking)
+}
+
+/// Generate the GNINA search/preselection channels without a PDBQT.
+/// The later shared CNN pass has its own hydrogen convention.
+pub fn type_receptor_for_preselection(pdb: &str) -> Result<Vec<TypedAtom>, String> {
+    type_pdb(pdb, PdbUsage::Preselection)
+}
+
+pub mod search_chem;
+
+#[derive(Clone, Copy, PartialEq)]
+enum PdbUsage { General, Preselection, Ranking }
+
+fn type_pdb(pdb: &str, usage: PdbUsage) -> Result<Vec<TypedAtom>, String> {
     let raw_atoms = parse_pdb_atoms(pdb)?;
     if raw_atoms.is_empty() {
         return Ok(Vec::new());
@@ -112,6 +134,13 @@ pub fn type_receptor_pdb(pdb: &str) -> Result<Vec<TypedAtom>, String> {
     let adj = assign_covalent_bonds(&raw_atoms);
     let res_has_explicit_h = compute_residue_explicit_h(&raw_atoms);
     let aromatic_c = detect_aromatic_carbons(&raw_atoms, &adj);
+    let contacts=if usage==PdbUsage::Preselection{
+        let sites=raw_atoms.iter().map(|a|search_chem::Site{
+          xyz:a.xyz.map(f64::from),res:a.res_idx,kind:&a.res_name,name:&a.atom_name,
+          oxygen:a.elem==Elem::O,explicit:res_has_explicit_h[a.res_idx]
+        }).collect::<Vec<_>>();
+        search_chem::contact_channels(&sites,&adj)
+    }else{Vec::new()};
 
     let mut out = Vec::with_capacity(raw_atoms.len());
     for (i, atom) in raw_atoms.iter().enumerate() {
@@ -126,6 +155,44 @@ pub fn type_receptor_pdb(pdb: &str) -> Result<Vec<TypedAtom>, String> {
             aromatic_c[i],
             res_has_explicit_h[atom.res_idx],
         );
+        // The neutral oxygen convention depends on the PDB label of
+        // the oxygen itself. A sibling's formal charge is independent.
+        let feature = usage == PdbUsage::Ranking && atom.elem == Elem::O && atom.formal_charge >= 0
+            && !atom.is_hetatm && adj[i].len() < 2
+            && matches!((atom.res_name.as_str(),atom.atom_name.as_str()),
+                       ("ASP","OD1") | ("GLU","OE2") | (_,"OXT"));
+        let mut channel = if feature {
+            8
+        } else if usage == PdbUsage::Preselection && atom.elem == Elem::N
+            && atom.res_name == "HIS" && !atom.is_hetatm
+            && matches!(atom.atom_name.as_str(), "NE2" | "ND1") {
+            let donor = if res_has_explicit_h[atom.res_idx] {
+                adj[i].iter().any(|&j| raw_atoms[j].elem.is_hydrogen())
+            } else {
+                atom.atom_name == "NE2"
+            };
+            if donor { 6 } else { 5 }
+        } else {
+            channel
+        };
+        if usage == PdbUsage::Preselection {
+            let res = atom.res_name.as_str();
+            let site = atom.atom_name.as_str();
+            if contacts[i] || (res=="SAH" && site=="OXT" && !res_has_explicit_h[atom.res_idx]) {
+                channel=8;
+            } else if res=="PRO" && site=="N" && !res_has_explicit_h[atom.res_idx] {
+                channel=if adj[i].iter().any(|&j|raw_atoms[j].res_idx!=atom.res_idx && raw_atoms[j].atom_name=="C"){5}else{6};
+            } else if atom.elem == Elem::C {
+                if let Some(ar) = search_chem::aromatic(res, site) {
+                    channel = (channel & 1) + if ar { 2 } else { 0 };
+                }
+            } else if !res_has_explicit_h[atom.res_idx] && atom.formal_charge == 0 {
+                let z = match atom.elem { Elem::N => 7, Elem::O => 8, _ => 0 };
+                if let Some(is_donor) = search_chem::donor(res, site, z) {
+                    channel = (if z == 7 { 5 } else { 7 }) + usize::from(is_donor);
+                }
+            }
+        }
         out.push(TypedAtom {
             xyz: atom.xyz,
             channel,
@@ -1304,5 +1371,35 @@ mod pdbqt_tests {
         // N donor 6, C bonded to N 1, aromatic C bonded only to carbon 2, O acceptor 7, N acceptor 5
         assert_eq!(channels, vec![6, 1, 2, 7, 5]);
         assert!(type_receptor_pdbqt("ATOM      1  X   GLY A   1       0.000   0.000   0.000  0.00  0.00    +0.000 Qq").is_err());
+    }
+}
+
+#[cfg(test)]
+mod cnn_tests {
+    use super::*;
+    #[test]
+    fn histidine_preselection_and_shared_ranking_have_distinct_conventions() {
+        let pdb = concat!(
+            "ATOM      1  ND1 HIS A   7       0.000   0.000   0.000  1.00  0.00           N  \n",
+            "ATOM      2  NE2 HIS A   7       2.200   0.000   0.000  1.00  0.00           N  \n");
+        let channels = |v: Vec<TypedAtom>| v.iter().map(|a| a.channel).collect::<Vec<_>>();
+        assert_eq!(channels(type_receptor_for_preselection(pdb).unwrap()), vec![5, 6]);
+        assert_eq!(channels(type_receptor_for_cnn(pdb).unwrap()), vec![6, 5]);
+        let explicit = format!("{pdb}ATOM      3  HD1 HIS A   7      -1.010   0.000   0.000  1.00  0.00           H  \n");
+        assert_eq!(channels(type_receptor_for_preselection(&explicit).unwrap()), vec![6, 5]);
+    }
+
+    #[test]
+    fn neutral_site_and_explicit_charge_are_distinct() {
+        let line = concat!(
+            "ATOM      1  CG  ASP A   4       0.000   0.000   0.000  1.00  0.00           C  \n",
+            "ATOM      2  OD1 ASP A   4       1.230   0.000   0.000  1.00  0.00           O  \n",
+            "ATOM      3  OD2 ASP A   4      -0.600   1.070   0.000  1.00  0.00           O1-\n");
+        let observed=type_receptor_for_cnn(line).unwrap();
+        assert_eq!(observed[1].channel,8);
+        assert_eq!(observed[2].channel,7);
+        assert_eq!(type_receptor_pdb(line).unwrap()[1].channel,7);
+        let anion=line.replace(" O  \n"," O1-\n");
+        assert_eq!(type_receptor_for_cnn(&anion).unwrap()[1].channel,7);
     }
 }

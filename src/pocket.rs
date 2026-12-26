@@ -5,6 +5,7 @@ const FIELDS: [&str; 6] = ["center_x", "center_y", "center_z", "size_x", "size_y
 pub(crate) struct TextBox {
     pub path: PathBuf,
     json: String,
+    pub original_text: String,
 }
 
 impl TextBox {
@@ -30,7 +31,7 @@ impl TextBox {
             }
             match options.open(&path) {
                 Ok(mut file) => {
-                    let pocket = Self { path, json };
+                    let pocket = Self { path, json, original_text: text };
                     let written = file.write_all(pocket.json.as_bytes());
                     drop(file);
                     written.map_err(|err| format!("{}: {err}", pocket.path.display()))?;

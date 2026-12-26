@@ -40,6 +40,13 @@ pub(crate) fn for_dock(engines: &[&str]) -> Vec<Citation> {
     if engines.contains(&"qvina2") || engines.contains(&"gnina") {
         entries.push(VINA);
     }
+    if engines.contains(&"kite2") {
+        entries.push(Citation {
+            component: "KITE2",
+            text: "KITE2 v1 (Boltz-2 pose generation, Apex support mode).",
+            doi: None,
+        });
+    }
     entries
 }
 

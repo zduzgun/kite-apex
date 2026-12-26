@@ -724,6 +724,17 @@ pub fn search_archived_mmff94(
 }
 
 #[cfg(feature = "mmff94")]
+pub fn search_typed_mmff94(
+    receptor: &str, ligand: &str, bounds: &prepare::case::BoxSpec,
+    seed: u64, settings: &GaSettings, symmetry_maps: &[Vec<usize>],
+) -> Result<SearchReport, String> {
+    if symmetry_maps.is_empty() {return Err("empty ligand symmetry map".to_owned())}
+    let start=std::time::Instant::now();
+    let prepared=prepare::case::prepare_case_mmff94(receptor,ligand,bounds)?;
+    search_prepared_mmff94(&prepared,seed,settings,symmetry_maps,start)
+}
+
+#[cfg(feature = "mmff94")]
 fn search_prepared_mmff94(
     prepared: &prepare::case::PreparedCase,
     seed: u64,

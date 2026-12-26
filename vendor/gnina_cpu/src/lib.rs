@@ -46,6 +46,25 @@ pub fn search_with_workers(
     workers: usize,
 ) -> Result<Output, String> {
     let ligand = prep::load_ligand_sdf_v133(ligand)?;
+    search_prepared(receptor, ligand, bounds, seed, modes, workers)
+}
+
+/// Use the same in-memory atom graph for the GNINA trajectory and its CNN template.
+/// This avoids an SD write/read cycle and keeps sub-angstrom precision.
+pub fn search_graph(
+    receptor: &Path,
+    atoms: &[(u8, [f64; 3], i32)],
+    bonds: &[(usize, usize, u8)],
+    bounds: &Path, seed: u32, modes: usize, workers: usize,
+) -> Result<Output, String> {
+    let ligand = prep::prepare_graph(atoms, bonds)?;
+    search_prepared(receptor, ligand, bounds, seed, modes, workers)
+}
+
+fn search_prepared(
+    receptor: &Path, ligand: prep::PreparedLigand,
+    bounds: &Path, seed: u32, modes: usize, workers: usize,
+) -> Result<Output, String> {
     let bounds = box_json::load_box_json(bounds)?;
     let receptor = prep::load_receptor_pocket(receptor, Some(&bounds))?;
     let movable = ligand.heavy_atoms.len() + ligand.perceived_polar_h;

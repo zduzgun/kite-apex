@@ -784,7 +784,7 @@ pub fn prepare_ligand_with(sdf_text: &str, hydroxyl_rotors: bool, meeko_tree: bo
 
 #[cfg(feature = "mmff94")]
 pub fn prepare_ligand_mmff94(sdf_text: &str) -> Result<PreparedLigand, String> {
-    prepare_ligand_with_table(sdf_text, false, true, None, crate::mmff_energy::build_table)
+    prepare_ligand_with_table(sdf_text, false, false, None, crate::mmff_energy::build_table)
 }
 
 #[cfg(feature = "mmff94")]
@@ -877,8 +877,7 @@ fn prepare_ligand_with_table(
     let topology = if let Some(pdbqt) = archived_pdbqt {
         archived_topology(&mol, pdbqt, coords, z, &bonds)?
     } else if meeko_tree {
-        let oriented = super::meeko_tree::meeko_rot_bonds(&mol, &perception)?;
-        LigandTopology::from_oriented(coords, z, &bonds, &oriented)?
+        return Err("F_Bench requires the archived PDBQT branches".to_string());
     } else {
         let rot_input = rotatable_bonds(&mol, &perception, hydroxyl_rotors);
         LigandTopology::new(coords, z, &bonds, &rot_input)?

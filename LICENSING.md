@@ -1,4 +1,16 @@
+Native chemistry development candidate 1.0.0-rc.3.native.4, 2026-12-23. The native branch derives ligand polar sites, aromaticity and PDB receptor features at runtime. It uses no per-case preparation archive. It adds GNINA raw PDB preselection and a shared final layout, native KITE-GA rotor-tree selection, and in-process four-engine fallback for two verified KITE2 outcomes. The KITE2 launcher, GNINA weights, separate KITE-GA MMFF94 data and historical reference files are excluded from this source archive.
+
+Private native-h-relax build. The two additional direct dependencies are chematic-core and chematic-ff 1.3.12. The build helper under tools creates a separate copy of chematic-ff with the type-48 hydrogen correction. A resulting executable can contain MMFF94 parameter data from the dependency. Review data provenance, modification notices, redistribution rights and all transitive licenses before any release. This source bundle does not include that crate or give distribution clearance for its data. See NATIVE3.md.
+
+The documentation below records earlier versions. Their verification and distribution status cannot be assumed for this candidate.
+
+F_Bench prepared-input edition, 2026-12-13. The original search and scoring code uses the supplied ligand branches and system math. The Meeko adaptation, Windows glibc adaptations and embedded model and parameter data are excluded. Third-party rights and all prior grants remain in force.
+
+Historical notes for the upstream tree follow. They do not describe the component selection of this build.
+
 # KITE Apex licensing
+
+The local 1.0.0-alpha.5.standalone.1 CPU prototype applies the standalone patch to the alpha.5 source archive and embeds three GNINA ONNX models and the RDKit-derived MMFF94 data. Their redistribution basis remains unconfirmed. See NOTICE, PROVENANCE.md and RELINKING.md for this build. The version-specific entries below document earlier packages.
 
 The original KITE Apex software, including the original KITE3 and KITE-GA code, is licensed under the Apache License, Version 2.0, where the KITE contributors hold the rights to grant that license. Third-party code and data retain their applicable licenses, copyright notices and attribution. Check the notices and source provenance for the specific version and platform you use. [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
 

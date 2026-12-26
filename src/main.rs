@@ -10,10 +10,14 @@ mod cuda;
 mod dock;
 #[cfg(feature = "embedded-cnn")]
 mod pocket;
+#[cfg(all(feature = "embedded-cnn", target_os = "linux"))]
+mod kite2_support;
 #[cfg(feature = "embedded-cnn")]
 mod doctor;
 #[cfg(feature = "embedded-cnn")]
 mod ga_symmetry;
+#[cfg(feature = "native-h-relax")]
+mod native4;
 #[cfg(feature = "embedded-cnn")]
 mod gnina_original;
 #[cfg(feature = "embedded-cnn")]
@@ -66,22 +70,23 @@ fn welcome() {
 }
 
 #[cfg(feature = "embedded-cnn")]
-const DOCK_USAGE: &str = "kite dock [--mode hop|cruise|soar|apex] [--output-poses N|all] RECEPTOR.pdb LIGAND.sdf POCKET NEW_OUTPUT_DIR";
+const DOCK_USAGE: &str = "kite dock [--mode hop|cruise|soar|apex|apex+] [--output-poses N|all] RECEPTOR.pdb LIGAND.sdf POCKET.txt|BOX.json NEW_OUTPUT_DIR";
 
 #[cfg(feature = "embedded-cnn")]
-const DOCK_EXAMPLE: &str = "kite dock --mode cruise receptor.pdb ligand.sdf config.txt results";
+const DOCK_EXAMPLE: &str = "kite dock --mode apex receptor.pdb ligand.sdf config.txt results";
 
 #[cfg(feature = "embedded-cnn")]
 fn dock_help() {
-    println!("Dock and rank poses with the three ONNX models.\n\nUsage: {DOCK_USAGE}\nExample: {DOCK_EXAMPLE}");
-    println!("\nPocket input: box.json or a UTF-8 config.txt with center_x/y/z and size_x/y/z in Å.");
+    println!("Dock and rank poses with the three embedded CNNs.\n\nUsage: {DOCK_USAGE}\nExample: {DOCK_EXAMPLE}");
+    println!("\nPocket: config.txt with center_x/y/z and size_x/y/z in Angstroms, or an existing box JSON.");
     println!("Use an output directory that does not exist yet.");
-    println!("Outputs: results.txt, results.csv, poses.sdf, complex_top1.pdb, run.json, CITATIONS.txt. TXT input also creates pocket.json.");
-    println!("Profiles: hop, cruise (default), soar, apex. See kite profiles.");
+    println!("Outputs: results.txt, results.csv, poses.sdf, complex_top1.pdb, run.json, CITATIONS.txt.");
+    println!("Profiles: hop, cruise (default), soar, apex, apex+. See kite profiles.");
     println!("--output-poses N|all: export the top N ranked poses (default: 10), or the complete ranked pool.");
     println!("--resources 60|80|100: limit CPU workers (default: 80 percent of available CPUs).");
     println!("--device auto|cpu|cuda: choose the final CNN backend (default: auto). Auto uses CUDA when available and falls back to CPU.");
     println!("--calibration FILE: use a recommendation from kite calibrate. Explicit resource and device flags take precedence.");
+    println!("--kite2 PATH: KITE2 Linux launcher for Apex+ (or set KITE2_BIN). Apex+ takes config.txt.");
     println!("\nPrepared inputs can be supplied with:");
     println!("  --vina-pdbqt RECEPTOR.pdbqt QUERY.pdbqt");
     println!("  --ga-receptor-pdbqt RECEPTOR.pdbqt");
@@ -95,10 +100,10 @@ fn help() {
     #[cfg(feature = "embedded-cnn")]
     println!("  kite doctor [--device auto|cpu|cuda] [--resources 60|80|100] [--json]\n      Check CPU worker budgeting and actual CNN inference without docking.");
     #[cfg(feature = "embedded-cnn")]
-    println!("  kite calibrate [--mode MODE] RECEPTOR.pdb LIGAND.sdf BOX.json NEW_OUTPUT_DIR\n      Measure docking latency and save a validated local recommendation. Run kite calibrate --help.");
+    println!("  kite calibrate [--mode MODE] RECEPTOR.pdb LIGAND.sdf POCKET.txt|BOX.json NEW_OUTPUT_DIR\n      Measure docking latency and save a validated local recommendation. Run kite calibrate --help.");
     #[cfg(feature = "embedded-cnn")]
     print!(
-        "\nCPU docking and raw scoring (development)\n  kite dock [--mode hop|cruise|soar|apex] [--output-poses N|all] RECEPTOR.pdb LIGAND.sdf POCKET NEW_OUTPUT_DIR\n  kite dock --ga-receptor-pdbqt RECEPTOR.pdbqt RECEPTOR.pdb LIGAND.sdf BOX.json NEW_OUTPUT_DIR\n      The dock command accepts --vina-pdbqt RECEPTOR.pdbqt QUERY.pdbqt for QVina2 and GNINA.\n      POCKET accepts JSON or TXT.\n      --reference-ligands GNINA.sdf GA.sdf selects the prepared ligand paths for enabled GNINA and KITE-GA generators.\n      --ga-receptor-pdbqt optionally supplies prepared receptor hydrogens for KITE-GA.\n      Rank fresh physical poses with three ONNX models. Default mode: cruise. Run kite profiles to list each mode's pose generators.\n  kite gnina-original [--cnn-receptor-pdb RECEPTOR.pdb] RECEPTOR.pdbqt LIGAND.sdf BOX.json NEW_OUTPUT_DIR\n      Original GNINA v1.3.3 pose pipeline (explicit-H V2000 or V3000 ligand, CNN-ranked refined pool, 1 A filter, 9 poses).\n  kite score RECEPTOR.pdb POSES.sdf [CASE_ID]\n      Score existing SDF poses with the ONNX models.\n\nCNN diagnostics\n  kite type-raw RECEPTOR.pdb POSES.sdf\n      Report atom channels, radii and grid centers.\n  kite score-grid CASE_ID POSE_1.f32 [POSE_2.f32 ...]\n      Run the three ONNX models on prepared 28 x 48 x 48 x 48 FP32 grids.\n  kite score-typed CASE.json\n      Voxelize atoms with supplied channels, radii and center, then score.\n"
+        "\nCPU docking and raw scoring (development)\n  kite dock [--mode hop|cruise|soar|apex|apex+] [--output-poses N|all] RECEPTOR.pdb LIGAND.sdf POCKET.txt|BOX.json NEW_OUTPUT_DIR\n  kite dock --ga-receptor-pdbqt RECEPTOR.pdbqt RECEPTOR.pdb LIGAND.sdf POCKET.txt|BOX.json NEW_OUTPUT_DIR\n      The dock command accepts --vina-pdbqt RECEPTOR.pdbqt QUERY.pdbqt for QVina2 and GNINA.\n      --reference-ligands GNINA.sdf GA.sdf selects the prepared ligand paths for enabled GNINA and KITE-GA generators.\n      --ga-receptor-pdbqt optionally supplies prepared receptor hydrogens for KITE-GA.\n      Rank fresh physical poses with three embedded CNNs. Default mode: cruise. Run kite profiles to list each mode's pose generators.\n  kite gnina-original [--cnn-receptor-pdb RECEPTOR.pdb] RECEPTOR.pdbqt LIGAND.sdf BOX.json NEW_OUTPUT_DIR\n      Original GNINA v1.3.3 pose pipeline (explicit-H V2000 or V3000 ligand, CNN-ranked refined pool, 1 A filter, 9 poses).\n  kite score RECEPTOR.pdb POSES.sdf [CASE_ID]\n      Score existing SDF poses with the embedded CNNs.\n\nCNN diagnostics\n  kite type-raw RECEPTOR.pdb POSES.sdf\n      Report atom channels, radii and grid centers.\n  kite score-grid CASE_ID POSE_1.f32 [POSE_2.f32 ...]\n      Run the three embedded CNNs on prepared 28 x 48 x 48 x 48 FP32 grids.\n  kite score-typed CASE.json\n      Voxelize atoms with supplied channels, radii and center, then score.\n"
     );
 }
 
@@ -129,7 +134,7 @@ fn run(args: Vec<std::ffi::OsString>) -> Result<bool, String> {
             let mode = match args {
                 [_] => profile::Profile::default(),
                 [_, flag, mode] if flag == "--mode" => profile::Profile::parse(mode)?,
-                _ => return Err("usage: kite cite [--mode hop|cruise|soar|apex]".into()),
+                _ => return Err("usage: kite cite [--mode hop|cruise|soar|apex|apex+]".into()),
             };
             let engines = mode.engines();
             print!("{}", citations::format(&citations::for_dock(engines)));
@@ -152,7 +157,7 @@ fn run(args: Vec<std::ffi::OsString>) -> Result<bool, String> {
         (Some("dock"), [_, flag]) if flag == "-h" || flag == "--help" => dock_help(),
         #[cfg(feature = "embedded-cnn")]
         (Some("calibrate"), [_, flag]) if flag == "-h" || flag == "--help" => {
-            println!("Usage: kite calibrate [--mode MODE] RECEPTOR.pdb LIGAND.sdf BOX.json NEW_OUTPUT_DIR");
+            println!("Usage: kite calibrate [--mode MODE] RECEPTOR.pdb LIGAND.sdf POCKET.txt|BOX.json NEW_OUTPUT_DIR");
             println!("Tests CPU and available CUDA with distinct 60, 80 and 100 percent CPU budgets. Uses all poses for validation.");
             println!("Prepared input flags match kite dock --help. Apply the saved settings with kite dock --calibration FILE.");
         }
@@ -161,6 +166,9 @@ fn run(args: Vec<std::ffi::OsString>) -> Result<bool, String> {
             let (inputs, profile, prepared, parsed) = parse_dock_args(arguments)?;
             if parsed.calibration.is_some() || parsed.resources_explicit || parsed.device_explicit || parsed.poses_explicit {
                 return Err("calibrate selects the trial settings and exports all poses. See kite calibrate --help.".into());
+            }
+            if profile == profile::Profile::ApexPlus {
+                return Err("use kite dock for the Apex+ pilot".into());
             }
             calibration::run(inputs, profile, &prepared)?;
         }
@@ -184,6 +192,7 @@ fn run(args: Vec<std::ffi::OsString>) -> Result<bool, String> {
                 prepared.ga_receptor.map(Path::new),
                 prepared.vina_pdbqt.map(|[rec, lig]| [Path::new(rec), Path::new(lig)]),
                 prepared.reference_ligands.map(|[gnina, ga]| [Path::new(gnina), Path::new(ga)]),
+                parsed.kite2_bin.map(Path::new),
             )
             .map_err(|error| format!("{error}\nSee kite dock --help for input and output examples."))?;
         }
@@ -214,12 +223,13 @@ fn run(args: Vec<std::ffi::OsString>) -> Result<bool, String> {
             };
             let receptor_text = raw::read_text(Path::new(receptor))?;
             // A prepared PDBQT is typed from its AutoDock types, as original GNINA does for the CNN.
-            let receptor = if Path::new(receptor).extension().is_some_and(|e| e.eq_ignore_ascii_case("pdbqt")) {
+            let is_pdbqt = Path::new(receptor).extension().is_some_and(|e| e.eq_ignore_ascii_case("pdbqt"));
+            let receptor = if is_pdbqt {
                 raw::receptor_atoms_pdbqt(&receptor_text)?
             } else {
                 raw::receptor_atoms(&receptor_text)?
             };
-            let scores = raw::score(&receptor, &raw::read_text(Path::new(ligand))?, case_id, command == "score-reference")?;
+            let scores = raw::score(&receptor, &raw::read_text(Path::new(ligand))?, case_id, !is_pdbqt || command == "score-reference")?;
             print_json(&scores)?;
         }
         #[cfg(feature = "embedded-cnn")]
@@ -284,7 +294,7 @@ fn write_output(
     let run = output.join("run.json");
     if let Err(error) = write(&poses, &run) {
         let _ = fs::remove_file(output.join("CITATIONS.txt"));
-        for name in ["complex_top1.pdb", "results.txt", "results.csv"] {
+        for name in ["complex_top1.pdb", "results.txt", "results.csv", "pocket.json", "kite2_poses.sdf", "kite2_result.json"] {
             let _ = fs::remove_file(output.join(name));
         }
         let _ = fs::remove_file(&run);
@@ -355,6 +365,7 @@ struct DockOptions<'a> {
     device_explicit: bool,
     poses_explicit: bool,
     calibration: Option<&'a std::ffi::OsStr>,
+    kite2_bin: Option<&'a std::ffi::OsStr>,
 }
 
 #[cfg(any(feature = "embedded-cnn", test))]
@@ -368,6 +379,7 @@ fn parse_dock_args(
     let mut resource_percentage = None;
     let mut device = None;
     let mut calibration = None;
+    let mut kite2_bin = None;
     let mut prepared = PreparedInputs::default();
     let path_after = |index| {
         arguments.get(index).map(std::ffi::OsString::as_os_str)
@@ -439,6 +451,14 @@ fn parse_dock_args(
                 }
                 continue;
             }
+            if arg == "--kite2" {
+                if kite2_bin.is_some() {
+                    return Err("--kite2 specified more than once".into());
+                }
+                kite2_bin = Some(path_after(idx + 1).ok_or("missing launcher path for --kite2")?);
+                idx += 2;
+                continue;
+            }
             if arg == "--calibration" {
                 if calibration.is_some() {
                     return Err("--calibration specified more than once".into());
@@ -505,6 +525,9 @@ fn parse_dock_args(
         .try_into()
         .map_err(|_| "see kite --help for dock arguments".to_string())?;
     let profile = mode.unwrap_or_default();
+    if profile != profile::Profile::ApexPlus && kite2_bin.is_some() {
+        return Err("--kite2 requires --mode apex+".into());
+    }
     if prepared.reference_ligands.is_some()
         && (prepared.vina_pdbqt.is_none() || prepared.ga_receptor.is_none())
     {
@@ -518,7 +541,7 @@ fn parse_dock_args(
     };
     Ok((inputs, profile, prepared, DockOptions {
         options, resources_explicit: resource_percentage.is_some(),
-        device_explicit: device.is_some(), poses_explicit: output_poses.is_some(), calibration,
+        device_explicit: device.is_some(), poses_explicit: output_poses.is_some(), calibration, kite2_bin,
     }))
 }
 

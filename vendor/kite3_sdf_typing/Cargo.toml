@@ -10,3 +10,9 @@ description = "SDF ligand preparation and KITE CNN channel typing"
 
 [dependencies]
 apex_ga = { path = "../apex_ga", default-features = false }
+
+chematic-core = {version="=1.3.12",optional=true}
+chematic-ff = {version="=1.3.12",optional=true}
+
+[features]
+native-h-relax = ["dep:chematic-core", "dep:chematic-ff"]

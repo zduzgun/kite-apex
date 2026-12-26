@@ -7,16 +7,18 @@ pub(crate) enum Profile {
     Cruise,
     Soar,
     Apex,
+    ApexPlus,
 }
 
 impl Profile {
-    pub(crate) const ALL: [Self; 4] = [Self::Hop, Self::Cruise, Self::Soar, Self::Apex];
+    pub(crate) const ALL: [Self; 5] = [Self::Hop, Self::Cruise, Self::Soar, Self::Apex, Self::ApexPlus];
 
     pub(crate) fn parse(name: &OsStr) -> Result<Self, String> {
+        if name == "apex-plus" { return Ok(Self::ApexPlus); }
         Self::ALL
             .into_iter()
             .find(|profile| name == OsStr::new(profile.name()))
-            .ok_or_else(|| format!("unknown mode {:?}; use hop, cruise, soar, or apex", name))
+            .ok_or_else(|| format!("unknown mode {:?}; use hop, cruise, soar, apex, or apex+", name))
     }
 
     pub(crate) fn name(self) -> &'static str {
@@ -25,6 +27,7 @@ impl Profile {
             Self::Cruise => "cruise",
             Self::Soar => "soar",
             Self::Apex => "apex",
+            Self::ApexPlus => "apex+",
         }
     }
 
@@ -34,6 +37,7 @@ impl Profile {
             Self::Cruise => "Cruise (balanced, default)",
             Self::Soar => "Soar (deep)",
             Self::Apex => "Apex (max)",
+            Self::ApexPlus => "Apex+ (with KITE2)",
         }
     }
 
@@ -45,6 +49,7 @@ impl Profile {
             Self::Cruise => &["qvina2", "kite_ga"],
             Self::Soar => &["qvina2", "gnina", "kite_ga"],
             Self::Apex => &Self::ENGINES,
+            Self::ApexPlus => &["kite3", "qvina2", "gnina", "kite_ga", "kite2"],
         }
     }
 }

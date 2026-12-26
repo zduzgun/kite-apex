@@ -33,17 +33,9 @@ pub(crate) fn run(
     ga_receptor_pdbqt: Option<&Path>,
     vina_pdbqt: Option<[&Path; 2]>,
     reference_ligands: Option<[&Path; 2]>,
+    kite2_bin: Option<&Path>,
 ) -> Result<(), String> {
-    let text_pocket = bounds.extension()
-        .is_some_and(|extension| extension.eq_ignore_ascii_case("txt"))
-        .then(|| crate::pocket::TextBox::open(bounds))
-        .transpose()?;
-    let bounds = text_pocket.as_ref().map_or(bounds, |pocket| pocket.path.as_path());
-    run_engine_pool(receptor, ligand, bounds, output, profile, options, ga_receptor_pdbqt, vina_pdbqt, reference_ligands)?;
-    if let Some(pocket) = text_pocket {
-        pocket.save(output)?;
-    }
-    Ok(())
+    run_engine_pool(receptor, ligand, bounds, output, profile, options, ga_receptor_pdbqt, vina_pdbqt, reference_ligands, kite2_bin)
 }
 
 #[cfg(feature = "benchmark-controls")]
@@ -71,7 +63,7 @@ struct PoolPose {
     pool_index: usize,
     source_engine: &'static str,
     engine_rank: usize,
-    native_score: f64,
+    native_score: Option<f64>,
     kite3_rerank_score: Option<f64>,
     molblock: String,
 }
@@ -177,26 +169,34 @@ fn search_qvina2(
     workers: usize,
 ) -> Result<(Vec<apex_vina::qvina::Pose>, serde_json::Value), String> {
     let bounds = apex_vina::box_json::load_box_json(bounds)?;
-    let (rec, lig, movable, torsions) = if let Some([rec, lig]) = prepared {
+    let (rec, lig, movable, torsions, rec_h, ligand_frame, native_tree) = if let Some([rec, lig]) = prepared {
         let rec = apex_vina::qvina_pdbqt::receptor(&raw::read_text(rec)?, &bounds)?;
         let (lig, movable, torsions) = apex_vina::qvina_pdbqt::ligand(&raw::read_text(lig)?, ligand_sdf)?;
-        (rec, lig, movable, torsions)
+        (rec, lig, movable, torsions, false, false, false)
     } else {
-        let rec = apex_vina::prep::load_receptor_pocket(receptor, Some(&bounds))?;
-        let lig = apex_vina::prep::load_ligand_sdf(ligand)?;
-        let movable = lig.num_sdf_atoms;
-        let torsions = lig.num_active_torsions as f64;
-        (rec, lig, movable, torsions)
+        #[cfg(feature = "native-h-relax")]
+        { crate::native4::qvina_input(&raw::read_text(receptor)?, ligand, ligand_sdf, &bounds)? }
+        #[cfg(not(feature = "native-h-relax"))]
+        {
+            let rec = apex_vina::prep::load_receptor_pocket(receptor, Some(&bounds))?;
+            let lig = apex_vina::prep::load_ligand_sdf(ligand)?;
+            let movable = lig.num_sdf_atoms;
+            let torsions = lig.num_active_torsions as f64;
+            (rec, lig, movable, torsions, false, false, false)
+        }
     };
     let (poses, diagnostics) = apex_vina::qvina::search(
         &rec, &lig, &bounds, movable, torsions, seed, 8, workers, VINA_MAX_POSES,
     );
-    let diagnostics = serde_json::from_str(&diagnostics).map_err(|e| e.to_string())?;
+    let mut diagnostics: serde_json::Value = serde_json::from_str(&diagnostics).map_err(|e| e.to_string())?;
+    diagnostics["native_receptor_completion"] = rec_h.into();
+    diagnostics["native_tree"] = native_tree.into();
+    diagnostics["native_ligand_frame"] = ligand_frame.into();
     Ok((poses, diagnostics))
 }
 
 enum GninaPool {
-    Prepared(crate::gnina_original::Pool),
+    CnnSelected(crate::gnina_original::Pool),
     Raw(gnina_cpu::Output),
 }
 
@@ -206,13 +206,22 @@ fn search_gnina(
     bounds: &Path,
     vina_pdbqt: Option<[&Path; 2]>,
     reference_ligands: Option<[&Path; 2]>,
+    apex_layout: bool,
     seed: u32,
     workers: usize,
 ) -> Result<GninaPool, String> {
     if let Some([query, _]) = reference_ligands {
         let [rec, _] = vina_pdbqt.ok_or("reference GNINA requires prepared receptor PDBQT")?;
         crate::gnina_original::pipeline_with_seed(rec, None, query, bounds, seed, workers)
-            .map(GninaPool::Prepared)
+            .map(GninaPool::CnnSelected)
+    } else if apex_layout {
+        // Same refinement and three-model preselection even without archived input files.
+        let (search_rec, cnn_pdb) = match vina_pdbqt {
+            Some([pdbqt, _]) => (pdbqt, None),
+            None => (receptor, Some(receptor)),
+        };
+        crate::gnina_original::pipeline_with_seed(search_rec, cnn_pdb, ligand, bounds, seed, workers)
+            .map(GninaPool::CnnSelected)
     } else {
         gnina_cpu::search_with_workers(
             vina_pdbqt.map_or(receptor, |[rec, _]| rec),
@@ -236,6 +245,7 @@ fn run_engine_pool(
     ga_receptor_pdbqt: Option<&Path>,
     vina_pdbqt: Option<[&Path; 2]>,
     reference_ligands: Option<[&Path; 2]>,
+    kite2_bin: Option<&Path>,
 ) -> Result<(), String> {
     #[cfg(feature = "benchmark-controls")]
     let (engines, seed) = benchmark_settings(profile)?;
@@ -243,9 +253,35 @@ fn run_engine_pool(
     let (engines, seed) = (profile.engines(), DEFAULT_SEED);
 
     crate::require_new_output(output)?;
-    if engines.contains(&"kite_ga") {
-        apex_ga::validate_mmff94_data()?;
+    // Standard Apex and the two recognized KITE2 outcomes share the
+    // four native generators and their input preparation in this executable.
+    #[cfg(target_os = "linux")]
+    if matches!(profile, Profile::Apex | Profile::ApexPlus) {
+        if non_empty_env("KITE3_BENCH_ENGINES").is_some() || non_empty_env("KITE3_BENCH_POOL_ONLY").as_deref()==Some("1") {
+            return Err("V6 control requires unmodified engines and full scoring".into());
+        }
     }
+
+    #[cfg(not(target_os = "linux"))]
+    if engines.contains(&"kite2") || kite2_bin.is_some() {
+        return Err("Apex+ requires the KITE2 Linux launcher. Use the Linux build.".into());
+    }
+    #[cfg(target_os = "linux")]
+    let original_bounds = bounds;
+    #[cfg(target_os = "linux")]
+    let kite2_executable = engines.contains(&"kite2")
+        .then(|| crate::kite2_support::executable(kite2_bin, original_bounds))
+        .transpose()?;
+    let text_box = bounds
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("txt"))
+        .then(|| crate::pocket::TextBox::open(bounds))
+        .transpose()?;
+    let bounds = text_box.as_ref().map_or(bounds, |pocket| pocket.path.as_path());
+    let save_pocket = || match &text_box {
+        Some(pocket) => pocket.save(output),
+        None => Ok(()),
+    };
     #[cfg(feature = "benchmark-controls")]
     let pool_only = non_empty_env("KITE3_BENCH_POOL_ONLY").as_deref() == Some("1");
     #[cfg(not(feature = "benchmark-controls"))]
@@ -256,7 +292,7 @@ fn run_engine_pool(
 
     progress.show("Preparing inputs");
     let mut cuda_preload_seconds = 0.0;
-    let cuda_models = if options.device == Device::Cuda && !pool_only {
+    let cuda_models = if options.device == Device::Cuda && !pool_only && !engines.contains(&"kite2") {
         let preload = Instant::now();
         let models = Ensemble::load_for(Device::Cuda)
             .map_err(|e| format!("CUDA initialization failed: {e:#}. Use --device cpu or --device auto."))?;
@@ -276,9 +312,58 @@ fn run_engine_pool(
     let mut pool = Vec::new();
 
     let mut search_budget = std::collections::BTreeMap::new();
+    search_budget.insert("input_preparation_policy",serde_json::json!(if cfg!(feature="native-h-relax") { "native-chem-5-mmff" } else { "native-chem-3-geometry" }));
     let mut kite3_topology = None;
     let mut ligand_torsions = None;
+    let requested_profile = profile;
+    #[cfg(target_os = "linux")]
+    let mut fallback_reason: Option<&'static str> = None;
+    #[cfg(not(target_os = "linux"))]
+    let fallback_reason: Option<&'static str> = None;
 
+    #[cfg(target_os = "linux")]
+    let kite2 = if let Some(executable) = kite2_executable.as_ref() {
+        progress.show("KITE2 sampling");
+        let start = Instant::now();
+        let config = text_box.as_ref().ok_or("Apex+ TXT pocket is missing")?;
+        use crate::kite2_support::Outcome;
+        match crate::kite2_support::run(executable, receptor, ligand, &config.original_text, seed)? {
+            Outcome::Poses(generated) => {
+                search_budget.insert("kite2", serde_json::json!({
+                    "operation": "apex-support",
+                    "scoring": "disabled",
+                    "binary_sha256": generated.binary_sha256,
+                    "config_sha256": generated.config_sha,
+                    "seed": seed,
+                    "pose_count": generated.pose_count,
+                    "elapsed_seconds": start.elapsed().as_secs_f64()
+                }));
+                progress.done();
+                Some(generated)
+            }
+            Outcome::Unavailable { code, report, binary_sha256 } => {
+                if requested_profile != Profile::ApexPlus {
+                    return Err(format!("unexpected KITE2 failure outside Apex+: {code}"));
+                }
+                progress.done();
+                eprintln!("KITE2 {code}. Continuing with four-engine Apex at seed {seed}.");
+                search_budget.insert("kite2", serde_json::json!({
+                    "operation": "apex-support", "status": "failed", "scoring": "disabled",
+                    "binary_sha256": binary_sha256, "config_sha256": report["config_sha"],
+                    "error": report["error"], "exit_code": report["exit_code"],
+                    "pose_count": 0, "seed": seed, "elapsed_seconds": start.elapsed().as_secs_f64()
+                }));
+                fallback_reason = Some(code);
+                None
+            }
+        }
+    } else {
+        None
+    };
+
+
+    let profile = if fallback_reason.is_some() { Profile::Apex } else { requested_profile };
+    let engines: &[&str] = if fallback_reason.is_some() { Profile::Apex.engines() } else { &engines[..] };
     if engines.contains(&"kite3") {
         progress.show("KITE3 search");
         // 1. KITE3 physical search (`core_branch_v1`, Strategy-B / R8 / single, 192 / 50 / 3)
@@ -366,7 +451,7 @@ fn run_engine_pool(
                 pool_index,
                 source_engine: "kite3",
                 engine_rank,
-                native_score,
+                native_score: Some(native_score),
                 kite3_rerank_score: Some(selector_score),
                 molblock,
             });
@@ -441,10 +526,12 @@ fn run_engine_pool(
                 .map_err(|e| format!("apex engine qvina2 failed: {e}"))?;
         Ok::<_, String>((poses, diag, started.elapsed().as_secs_f64()))
     };
+    // The final frame order is a property of the scoring protocol, independent of input source.
+    let apex_layout = matches!(profile, Profile::Apex | Profile::ApexPlus) || reference_ligands.is_some();
     let run_gnina = || {
         let started = Instant::now();
         let result =
-            search_gnina(receptor, ligand, bounds, vina_pdbqt, reference_ligands, seed, engine_workers)
+            search_gnina(receptor, ligand, bounds, vina_pdbqt, reference_ligands, apex_layout, seed, engine_workers)
                 .map_err(|e| format!("apex engine gnina failed: {e}"))?;
         Ok::<_, String>((result, started.elapsed().as_secs_f64()))
     };
@@ -480,7 +567,7 @@ fn run_engine_pool(
                 pool_index,
                 source_engine: "qvina2",
                 engine_rank: idx + 1,
-                native_score: pose.native_score,
+                native_score: Some(pose.native_score),
                 kite3_rerank_score: None,
                 molblock,
             });
@@ -505,7 +592,7 @@ fn run_engine_pool(
         let (gnina_pool, gnina_seconds) = gnina_ready.map_or_else(run_gnina, Ok)?;
         let mut preselection = None;
         let gnina_diag = match gnina_pool {
-            GninaPool::Prepared(original) => {
+            GninaPool::CnnSelected(original) => {
                 preselection = Some(serde_json::json!({
                     "elapsed_seconds": original.cnn_seconds,
                     "pose_workers": original.cnn_pose_workers,
@@ -521,7 +608,7 @@ fn run_engine_pool(
                         pool_index,
                         source_engine: "gnina",
                         engine_rank: idx + 1,
-                        native_score: pose.energy.into(),
+                        native_score: Some(pose.energy.into()),
                         kite3_rerank_score: None,
                         molblock,
                     });
@@ -538,7 +625,7 @@ fn run_engine_pool(
                         pool_index,
                         source_engine: "gnina",
                         engine_rank: idx + 1,
-                        native_score: pose.minimized_affinity,
+                        native_score: Some(pose.minimized_affinity),
                         kite3_rerank_score: None,
                         molblock,
                     });
@@ -550,7 +637,7 @@ fn run_engine_pool(
         let gnina_count = pool.len() - gnina_begin;
         ensure_nonempty_engine("gnina", &pool[gnina_begin..])?;
         search_budget.insert("gnina", serde_json::json!({
-            "implementation": if reference_ligands.is_some() { "gnina_original::pipeline" } else { "gnina_cpu::search" },
+            "implementation": if apex_layout { "gnina_original::pipeline" } else { "gnina_cpu::search" },
             "upstream_ref": "gnina-v1.3.3@6fe1ce2bb9c35c8067de9f49bb9169857dfbad70",
             "receptor_preparation": if vina_pdbqt.is_some() { "prepared_pdbqt" } else { "rust_raw" },
             "seed": seed,
@@ -571,7 +658,19 @@ fn run_engine_pool(
             ..apex_ga::GaSettings::default()
         };
         let t_ga = Instant::now();
-        let ga_query = reference_ligands.map(|[_, ga]| raw::read_text(ga)).transpose()?;
+        let archived_query = reference_ligands.map(|[_, ga]| raw::read_text(ga)).transpose()?;
+        #[cfg(feature = "native-h-relax")]
+        let native_rec = if archived_query.is_none() && ga_receptor_pdbqt.is_none() {
+            crate::native4::receptor(&receptor_input)
+        } else { None };
+        #[cfg(not(feature = "native-h-relax"))]
+        let native_rec: Option<String> = None;
+        #[cfg(feature = "native-h-relax")]
+        let ga_query = if native_rec.is_some() {
+            crate::native4::ligand(&ligand_input)?
+        } else { archived_query };
+        #[cfg(not(feature = "native-h-relax"))]
+        let ga_query = archived_query;
         let standalone_topology;
         let topology = match &kite3_topology {
             Some(topology) => topology,
@@ -582,7 +681,22 @@ fn run_engine_pool(
         };
         let symmetry_maps = crate::ga_symmetry::ligand_maps(&ligand_input, topology, ga_query.as_deref())
             .map_err(|e| format!("apex engine kite_ga could not map ligand symmetry: {e}"))?;
-        let ga_report = match &ga_query {
+        #[cfg(feature="native-h-relax")]
+        let native_tree = if native_rec.is_some(){ga_query.as_deref().and_then(crate::native4::ligand_tree)}else{None};
+        #[cfg(not(feature="native-h-relax"))]
+        let native_tree:Option<String> = None;
+        let ga_report = if let (Some(rec),Some(query),Some(tree))=(native_rec.as_deref(),ga_query.as_deref(),native_tree.as_deref()){
+            apex_ga::search_archived_mmff94(rec, query, tree,
+                &apex_ga::parse_box_json(&raw::read_text(bounds)?)?,
+                u64::from(seed), &ga_settings, &symmetry_maps,
+            )
+        } else if let Some(rec) = native_rec.as_deref() {
+            apex_ga::search_typed_mmff94(
+                rec, ga_query.as_deref().unwrap_or(&ligand_input),
+                &apex_ga::parse_box_json(&raw::read_text(bounds)?)?,
+                u64::from(seed), &ga_settings, &symmetry_maps,
+            )
+        } else { match &ga_query {
             Some(query) => {
                 let rec = ga_receptor_pdbqt.ok_or("reference KITE-GA requires prepared receptor PDBQT")?;
                 let [_, ligand_tree] = vina_pdbqt.ok_or("reference KITE-GA requires prepared ligand PDBQT")?;
@@ -596,7 +710,7 @@ fn run_engine_pool(
                 ga_receptor_pdbqt.unwrap_or(receptor), ligand, bounds, u64::from(seed), &ga_settings,
                 ga_receptor_pdbqt.is_some(), &symmetry_maps,
             ),
-        }.map_err(|e| format!("apex engine kite_ga failed: {e}"))?;
+        }}.map_err(|e| format!("apex engine kite_ga failed: {e}"))?;
         let kite_ga_seconds = t_ga.elapsed().as_secs_f64();
         ensure_nonempty_engine("kite_ga", &ga_report.poses)?;
         let ga_template = ga_query.as_deref().map(|sdf| PoseTemplate::parse(sdf, true)).transpose()?;
@@ -610,14 +724,16 @@ fn run_engine_pool(
                 pool_index,
                 source_engine: "kite_ga",
                 engine_rank: idx + 1,
-                native_score: pose.native_score,
+                native_score: Some(pose.native_score),
                 kite3_rerank_score: None,
                 molblock,
             });
         }
         search_budget.insert("kite_ga", serde_json::json!({
             "implementation": "apex_ga::motor_a_chemplp_mmff94",
-            "receptor_preparation": if ga_receptor_pdbqt.is_some() { "archived_pdbqt" } else { "raw_pdb" },
+            "receptor_preparation": if ga_receptor_pdbqt.is_some() { "archived_pdbqt" } else if native_rec.is_some() { "native_polar_h" } else { "raw_pdb" },
+            "native_tree":native_tree.is_some(),
+            "native_ligand_relaxation": native_rec.is_some() && ga_query.is_some(),
             "symmetry_maps": symmetry_maps,
             "seed": u64::from(seed),
             "pose_count": ga_report.poses.len(),
@@ -645,6 +761,28 @@ fn run_engine_pool(
         progress.done();
     }
 
+    #[cfg(target_os = "linux")]
+    if let Some(generated) = &kite2 {
+        for (index, record) in generated.sdf.split_terminator("$$$$\n").enumerate() {
+            let engine_rank = index + 1;
+            let parsed = PoseTemplate::new(record)
+                .map_err(|err| format!("invalid KITE2 pose {engine_rank}: {err}"))?;
+            if parsed.elements != template.elements {
+                return Err(format!("KITE2 pose {engine_rank} atom list differs from the query"));
+            }
+            let (_, body) = record.split_once('\n').ok_or("KITE2 pose lacks title line")?;
+            let pool_index = pool.len() + 1;
+            pool.push(PoolPose {
+                pool_index,
+                source_engine: "kite2",
+                engine_rank,
+                native_score: None,
+                kite3_rerank_score: None,
+                molblock: format!("APEX_Pose_{pool_index}_kite2_{engine_rank}\n{body}"),
+            });
+        }
+    }
+
     let search_seconds = search_start.elapsed().as_secs_f64();
 
     let cnn_start = Instant::now();
@@ -661,6 +799,9 @@ fn run_engine_pool(
         let record = serde_json::json!({
             "status": "complete",
             "operation": "benchmark-pool",
+            "requested_profile": requested_profile.name(),
+            "kite2_fallback_reason": fallback_reason,
+            "control_version": env!("CARGO_PKG_VERSION"),
             "profile": profile.name(),
             "seed": seed,
             "engines_executed": engines,
@@ -672,7 +813,8 @@ fn run_engine_pool(
         return crate::write_output(output, |poses, run| {
             fs::write(poses, &combined_sdf).map_err(|e| e.to_string())?;
             fs::write(run, serde_json::to_vec_pretty(&record).map_err(|e| e.to_string())?)
-                .map_err(|e| e.to_string())
+                .map_err(|e| e.to_string())?;
+            save_pocket()
         });
     }
 
@@ -680,7 +822,7 @@ fn run_engine_pool(
     progress.show("Scoring poses with three CNNs");
     let score_pool = |models: &mut Ensemble| {
         raw::score_with_progress(
-            &receptor_atoms, &combined_sdf, "dock", reference_ligands.is_some(),
+            &receptor_atoms, &combined_sdf, "dock", apex_layout,
             models, workers, |done, total| progress.poses(done, total),
         )
     };
@@ -751,16 +893,14 @@ fn run_engine_pool(
         writeln!(text_rows, "{cnn_rank:>4}  {engine:<10}  {engine_rank:>11}  {ens:>9.4}  {mean_affinity:>9.3}").unwrap();
         writeln!(csv, "{cnn_rank},{engine},{engine_rank},{ens},{dense},{dense_pt},{crossdock},{mean_affinity},{aff_dense},{aff_dense_pt},{aff_crossdock}").unwrap();
         sdf.push_str(&entry.molblock);
-        writeln!(
-            sdf,
-            ">  <KITE3_SOURCE_ENGINE>\n{}\n\n>  <KITE3_ENGINE_RANK>\n{}\n\n>  <KITE3_NATIVE_SCORE>\n{:.5}\n\n>  <KITE3_NATIVE_RANK>\n{}\n\n>  <KITE3_SCORE>\n{:.4}\n",
-            entry.source_engine,
-            entry.engine_rank,
-            entry.native_score,
-            entry.pool_index,
-            entry.native_score,
-        )
-        .unwrap();
+        writeln!(sdf, ">  <KITE3_SOURCE_ENGINE>\n{engine}\n\n>  <KITE3_ENGINE_RANK>\n{engine_rank}\n").unwrap();
+        if let Some(score) = entry.native_score {
+            writeln!(sdf, ">  <KITE3_NATIVE_SCORE>\n{score:.5}\n").unwrap();
+        }
+        writeln!(sdf, ">  <KITE3_NATIVE_RANK>\n{}\n", entry.pool_index).unwrap();
+        if let Some(score) = entry.native_score {
+            writeln!(sdf, ">  <KITE3_SCORE>\n{score:.4}\n").unwrap();
+        }
         if let Some(rr) = entry.kite3_rerank_score {
             writeln!(sdf, ">  <KITE3_RERANK_SCORE>\n{rr:.4}\n").unwrap();
         }
@@ -811,7 +951,8 @@ fn run_engine_pool(
         })
         .collect();
 
-    let pose_counts: std::collections::BTreeMap<_, _> = Profile::ENGINES
+    let count_engines: &[&str] = if profile == Profile::ApexPlus { profile.engines() } else { &Profile::ENGINES };
+    let pose_counts: std::collections::BTreeMap<_, _> = count_engines
         .iter()
         .map(|&name| (name, pool.iter().filter(|pose| pose.source_engine == name).count()))
         .collect();
@@ -844,6 +985,9 @@ fn run_engine_pool(
             "complex_file": "complex_top1.pdb",
             "results_text": "results.txt",
             "results_csv": "results.csv",
+            "requested_profile": requested_profile.name(),
+            "kite2_fallback_reason": fallback_reason,
+            "control_version": env!("CARGO_PKG_VERSION"),
             "profile": profile.name(),
             "search_budget": search_budget,
             "engines_executed": engines,
@@ -883,7 +1027,13 @@ fn run_engine_pool(
             "elapsed_seconds": elapsed_seconds,
         });
         let json = serde_json::to_vec_pretty(&record).map_err(|e| e.to_string())?;
-        fs::write(run_path, json).map_err(|e| e.to_string())
+        fs::write(run_path, json).map_err(|e| e.to_string())?;
+        #[cfg(target_os = "linux")]
+        if let Some(generated) = &kite2 {
+            fs::write(output.join("kite2_poses.sdf"), &generated.sdf).map_err(|e| e.to_string())?;
+            fs::write(output.join("kite2_result.json"), &generated.result_json).map_err(|e| e.to_string())?;
+        }
+        save_pocket()
     })?;
     progress.done();
     progress.show("Complete");

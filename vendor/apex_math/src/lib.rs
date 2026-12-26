@@ -1,18 +1,3 @@
-//! Math used by the archived x86-64 Linux search. Windows reproduces the
-//! returned binary64 values while Linux uses its normal system functions.
-#[cfg(windows)]
-mod coefficients;
-#[cfg(windows)]
-mod exponential;
-#[cfg(windows)]
-mod hyperbolic;
-#[cfg(windows)]
-mod inverse;
-#[cfg(windows)]
-mod trig;
-#[cfg(windows)]
-mod power;
-
 pub trait ReferenceMath: Sized {
     fn reference_exp(self) -> Self;
     fn reference_ln(self) -> Self;
@@ -29,23 +14,7 @@ macro_rules! math_method {
     ($name:ident, $native:ident, $module:ident::$function:ident, $result:ty $(, $arg:ident)*) => {
         #[inline]
         fn $name(self, $($arg: f64),*) -> $result {
-            #[cfg(not(windows))]
-            { self.$native($($arg),*) }
-            #[cfg(windows)]
-            {
-                #[cfg(target_arch = "x86_64")]
-                {
-                    #[target_feature(enable="fma")]
-                    unsafe fn accelerated(value: f64, $($arg: f64),*) -> $result {
-                        $module::$function(value, $($arg),*)
-                    }
-                    if std::is_x86_feature_detected!("fma") {
-                        // Detection also checks that the OS saves AVX state.
-                        return unsafe { accelerated(self, $($arg),*) };
-                    }
-                }
-                $module::$function(self, $($arg),*)
-            }
+            self.$native($($arg),*)
         }
     };
 }

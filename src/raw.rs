@@ -11,7 +11,7 @@ pub(crate) fn read_text(path: &Path) -> Result<String, String> {
 }
 
 pub(crate) fn receptor_atoms(pdb: &str) -> Result<Vec<GridAtom>, String> {
-    let atoms = kite3_pdb_typing::type_receptor_pdb(pdb)?;
+    let atoms = kite3_pdb_typing::type_receptor_for_cnn(pdb)?;
     if atoms.is_empty() {
         return Err("no supported receptor atoms in PDB".into());
     }
@@ -225,8 +225,7 @@ pub(crate) fn typing_report(pdb: &str, sdf: &str) -> Result<TypingReport, String
         .collect();
     let mut poses = Vec::new();
     for (i, ligand) in kite3_sdf_typing::parse_sdf(sdf)?.iter().enumerate() {
-        let (atoms, center) = ligand
-            .typed_atoms()
+        let (atoms, center) = crate::score_layout::prepare(ligand)
             .map_err(|e| format!("pose {}: {e}", i + 1))?;
         poses.push(TypedLigand {
             center,

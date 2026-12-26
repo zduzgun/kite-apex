@@ -1,9 +1,12 @@
 //! SDF ligand typing for the KITE CNN grid.
 //!
-//! Molecular perception and hydrogen geometry use the RDKit-based preparation
-//! in apex_ga. CNN channel assignments and the voxel grid ABI are preserved.
+//! Molecular graph perception uses the RDKit-based preparation
+//! in apex_ga. The geometry module constructs polar sites independently. CNN channel assignments and the voxel grid ABI are preserved.
 
 mod sdf;
+mod geometry;
+#[cfg(feature = "native-h-relax")]
+mod relax;
 mod types;
 
 use apex_ga::prepare::mol::{Atom, Bond, Mol};
@@ -46,6 +49,29 @@ pub struct Prepared {
 }
 
 impl Ligand {
+    /// Complete missing polar sites without displacing supplied atoms.
+    /// Preserve explicitly supplied hydrogens and all input indices.
+    #[cfg(feature = "native-h-relax")]
+    pub fn with_search_hydrogens(&self) -> Result<Self,String> {
+        self.relax_polar_h().map(|(m,_,_)|m)
+    }
+
+    #[cfg(not(feature = "native-h-relax"))]
+    pub fn with_search_hydrogens(&self) -> Result<Self,String> {
+        let graph=self.graph()?;
+        let p=graph.perceive();
+        let (ar,sites,coords,_)=geometry::prepare(&graph,&p)?;
+        let mut result=self.clone();
+        for ((idx,parent,h),xyz) in sites.into_iter().zip(coords) {
+            if !h || idx<self.atoms.len() {continue;}
+            let xyz=geometry::search_site(&graph,&ar,parent,xyz);
+            let b=result.atoms.len();
+            result.atoms.push(InAtom{element:1,symbol:"H".into(),charge:0,xyz});
+            result.bonds.push(InBond{a:parent,b,order:1});
+        }
+        Ok(result)
+    }
+
     fn graph(&self) -> Result<Mol, String> {
         let atoms = self.atoms.iter().map(|a| Atom {
             z: a.element,
@@ -66,35 +92,9 @@ impl Ligand {
         let input = self.graph()?;
         let p = input.perceive();
         let n_in = input.len();
-        let mol = input.with_explicit_hydrogens()?;
-        // 3. keep heavy atoms and polar hydrogens (non-polar = bonded to carbon is deleted)
-        let mut keep: Vec<(usize, usize, bool)> = Vec::new(); // (mol index, input parent, is_h)
-        for i in 0..n_in {
-            if mol.z(i) != 1 {
-                keep.push((i, i, false));
-                // hydrogens of this atom (explicit ones from the file and added ones), in neighbour order
-                for &(h, _) in &mol.adj[i] {
-                    if mol.z(h) == 1 {
-                        let polar = mol.z(i) != 6;
-                        if polar {
-                            keep.push((h, i, true));
-                        }
-                    }
-                }
-            }
-        }
-        // hydrogen atoms of the input that are bonded to nothing heavy are kept as-is (isolated H)
-        for i in 0..n_in {
-            if mol.z(i) == 1 && mol.degree(i) == 0 {
-                keep.push((i, i, true));
-            }
-        }
-        // 4. geometric bonds among the kept atoms (smina assign_bonds), then types
-        let m = keep.len();
-        let pos: Vec<[f64; 3]> = keep.iter().map(|&(k, _, _)| {
-            if k < n_in { self.atoms[k].xyz } else { mol.atoms[k].xyz }
-        }).collect();
-        let el: Vec<u8> = keep.iter().map(|&(k, _, _)| mol.atoms[k].z).collect();
+        let (aromatic,keep,pos,el)=geometry::prepare(&input,&p)?;
+        let m=keep.len();
+        if m==0{return Err("empty typed ligand".into());}
         let mut bonded_hd = vec![false; m];
         let mut bonded_het = vec![false; m];
         for a in 0..m {
@@ -121,7 +121,7 @@ impl Ligand {
         let mut sum = [0.0f64; 3];
         for (t, &(k, parent, is_h)) in keep.iter().enumerate() {
             let z = el[t];
-            let aromatic = !is_h && p.aromatic_atom.get(k).copied().unwrap_or(false);
+            let aromatic = !is_h && aromatic.get(k).copied().unwrap_or(false);
             let channel = ligand_channel(z, aromatic, bonded_hd[t], bonded_het[t]);
             let radius = xs_radius(z);
             for c in 0..3 {
@@ -192,6 +192,52 @@ impl Ligand {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn explicit_hydrogens_are_never_replaced() {
+        let mut t = parse_sdf(TAURINE).unwrap().remove(0).with_search_hydrogens().unwrap();
+        assert_eq!(t.atoms.len(),10);
+        t.atoms[7].xyz[1]+=0.04;
+        let completed=t.with_search_hydrogens().unwrap();
+        assert_eq!(completed.bonds.len(),t.bonds.len());
+        assert_eq!(completed.atoms.len(),t.atoms.len());
+        for (a,b) in t.atoms.iter().zip(&completed.atoms) {assert_eq!(a.xyz,b.xyz);}
+    }
+
+    #[cfg(not(feature = "native-h-relax"))]
+    #[test]
+    fn missing_alcohol_hydrogen_is_a_rigidly_attached_polar_site() {
+        let atom=|symbol:&str,element,xyz| InAtom{symbol:symbol.into(),element,xyz,charge:0};
+        let lig = Ligand{name:"alcohol".into(),atoms:vec![
+            atom("C",6,[-1.51,0.0,0.0]),atom("C",6,[0.0,0.0,0.0]),atom("O",8,[0.52,1.3,0.0])
+        ],bonds:vec![InBond{a:0,b:1,order:1},InBond{a:1,b:2,order:1}]};
+        let completed=lig.with_search_hydrogens().unwrap();
+        assert_eq!(completed.atoms.len(),4);
+        assert_eq!(completed.atoms[3].element,1);
+        assert_eq!((completed.bonds[2].a,completed.bonds[2].b),(2,3));
+        let r2=(0..3).map(|k|(completed.atoms[3].xyz[k]-lig.atoms[2].xyz[k]).powi(2)).sum::<f64>();
+        assert!((r2.sqrt()-0.972).abs()<1e-9);
+        assert_eq!(completed.with_search_hydrogens().unwrap().atoms.len(),4);
+    }
+
+    #[cfg(feature = "native-h-relax")]
+    #[test]
+    fn fixed_heavy_frame_is_preserved() {
+        let atom=|symbol:&str,element,xyz| InAtom{symbol:symbol.into(),element,xyz,charge:0};
+        let lig = Ligand{name:"alcohol".into(),atoms:vec![
+            atom("C",6,[-1.51,0.0,0.0]),atom("C",6,[0.0,0.0,0.0]),atom("O",8,[0.52,1.3,0.0])
+        ],bonds:vec![InBond{a:0,b:1,order:1},InBond{a:1,b:2,order:1}]};
+        let completed=lig.with_search_hydrogens().unwrap();
+        assert_eq!(completed.atoms.len(),4);
+        assert_eq!(completed.atoms[3].element,1);
+        assert_eq!((completed.bonds[2].a,completed.bonds[2].b),(2,3));
+        let r2=(0..3).map(|k|(completed.atoms[3].xyz[k]-lig.atoms[2].xyz[k]).powi(2)).sum::<f64>();
+        assert!((0.8..1.1).contains(&r2.sqrt()));
+        for (old,new) in lig.atoms.iter().zip(&completed.atoms){assert_eq!(old.xyz,new.xyz);}
+        let retry=lig.with_search_hydrogens().unwrap();
+        assert_eq!(completed.atoms[3].xyz,retry.atoms[3].xyz);
+        assert_eq!(completed.with_search_hydrogens().unwrap().atoms.len(),4);
+    }
 
     const TAURINE: &str = "KITE3_Pose_1\n  KITE3_RS          3D\n\n  7  6  0  0  0  0  0  0  0  0999 V2000\n   25.4161  141.5403  146.8726 N   0  0  0  0  0  0  0  0  0  0  0  0\n   24.1631  141.5294  146.0540 C   0  0  0  0  0  0  0  0  0  0  0  0\n   23.8638  142.9235  145.5705 C   0  0  0  0  0  0  0  0  0  0  0  0\n   25.1007  143.3493  144.3991 S   0  0  0  0  0  0  0  0  0  0  0  0\n   24.6308  144.6560  143.9538 O   0  0  0  0  0  0  0  0  0  0  0  0\n   26.3089  143.3380  145.2090 O   0  0  0  0  0  0  0  0  0  0  0  0\n   24.9586  142.2674  143.4316 O   0  0  0  0  0  0  0  0  0  0  0  0\n  1  2  1  0  0  0  0\n  2  3  1  0  0  0  0\n  3  4  1  0  0  0  0\n  4  5  2  0  0  0  0\n  4  6  2  0  0  0  0\n  4  7  1  0  0  0  0\nM  CHG  2   1   1   7  -1\nM  END\n$$$$\n";
 

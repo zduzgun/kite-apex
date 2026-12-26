@@ -4,7 +4,7 @@
 pub mod case;
 pub mod grid;
 pub mod ligand;
-pub mod meeko_tree;
+
 pub mod mol;
 pub mod receptor;
 pub mod sdf;
