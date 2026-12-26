@@ -21,7 +21,7 @@ pub(crate) fn executable(explicit: Option<&Path>, pocket: &Path) -> Result<PathB
     }
     let path = explicit.map(Path::to_path_buf)
         .or_else(|| env::var_os("KITE2_BIN").map(PathBuf::from))
-        .ok_or("Apex+ requires --kite2 PATH or KITE2_BIN pointing to the KITE2 Linux launcher")?;
+        .ok_or("Apex+ requires --kite2 PATH or KITE2_BIN pointing to the KITE2 apex-support launcher")?;
     let path = fs::canonicalize(&path).map_err(|err| format!("KITE2 {}: {err}", path.display()))?;
     if !path.is_file() {
         return Err(format!("KITE2 launcher is not a file: {}", path.display()));

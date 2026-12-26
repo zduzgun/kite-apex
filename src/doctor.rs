@@ -4,7 +4,7 @@ use crate::resources::{self, Device};
 use serde::Serialize;
 use std::ffi::OsString;
 
-const USAGE: &str = "Usage: kite doctor [--device auto|cpu|cuda] [--resources 60|80|100] [--json]";
+const USAGE: &str = "Usage: kite doctor [--device auto|cpu|cuda|metal] [--resources 60|80|100] [--json]";
 
 #[derive(Serialize)]
 struct Report {
@@ -16,6 +16,9 @@ struct Report {
     cpu_budget_percent: usize,
     cpu_workers: usize,
     cuda_build_enabled: bool,
+    metal_build_enabled: bool,
+    metal_gpu: Option<String>,
+    metal_fallback_reason: Option<String>,
     onnx_runtime: Option<String>,
     cnn_smoke_passed: bool,
     cuda_fallback_reason: Option<String>,
@@ -38,19 +41,19 @@ fn parse(args: &[OsString]) -> Result<(resources::Options, bool), String> {
     Ok((options, json))
 }
 
-fn probe(device: Device) -> anyhow::Result<(&'static str, Option<String>)> {
+fn probe(device: Device) -> anyhow::Result<(&'static str, Option<String>, Option<String>)> {
     let (mut models, mut fallback) = Ensemble::load_for(device)?;
     match models.smoke_test() {
         Ok(()) => {}
-        Err(err) if device == Device::Auto && models.device() == "cuda" => {
-            fallback = Some(format!("CUDA scoring failed: {err:#}"));
+        Err(err) if device == Device::Auto && models.device() != "cpu" => {
+            fallback = Some(format!("GPU scoring failed: {err:#}"));
             drop(models);
             models = Ensemble::load()?;
             models.smoke_test()?;
         }
         Err(err) => return Err(err),
     }
-    Ok((models.device(), fallback))
+    Ok((models.device(), fallback, models.metal_gpu().map(str::to_owned)))
 }
 
 pub(crate) fn run(args: &[OsString]) -> Result<(), String> {
@@ -68,6 +71,9 @@ pub(crate) fn run(args: &[OsString]) -> Result<(), String> {
         cpu_budget_percent: options.percentage,
         cpu_workers: resources::cpu_workers(options.percentage),
         cuda_build_enabled: cfg!(feature = "cuda-cnn"),
+        metal_build_enabled: cfg!(all(feature = "metal-cnn", target_os = "macos")),
+        metal_gpu: None,
+        metal_fallback_reason: None,
         onnx_runtime: None,
         cnn_smoke_passed: false,
         cuda_fallback_reason: None,
@@ -78,9 +84,11 @@ pub(crate) fn run(args: &[OsString]) -> Result<(), String> {
         report.onnx_runtime = Some(crate::cuda::runtime_path().display().to_string());
     }
     match probe(options.device) {
-        Ok((device, fallback)) => {
+        Ok((device, fallback, gpu)) => {
             report.selected_device = Some(device);
-            report.cuda_fallback_reason = fallback;
+            report.metal_gpu = gpu;
+            if report.metal_build_enabled { report.metal_fallback_reason = fallback; }
+            else { report.cuda_fallback_reason = fallback; }
             report.cnn_smoke_passed = true;
         }
         Err(error) => report.error = Some(format!("{error:#}")),
@@ -92,6 +100,8 @@ pub(crate) fn run(args: &[OsString]) -> Result<(), String> {
                  report.version, report.os, report.arch, report.cpu_workers, report.cpu_budget_percent);
         println!("CNN request  {}\nCNN backend  {}",
                  report.requested_device, report.selected_device.unwrap_or("unavailable"));
+        if let Some(gpu) = &report.metal_gpu { println!("Metal device {gpu}"); }
+        if let Some(reason) = &report.metal_fallback_reason { println!("Metal fallback  {reason}"); }
         if let Some(path) = &report.onnx_runtime {
             println!("ONNX Runtime {path}");
         }

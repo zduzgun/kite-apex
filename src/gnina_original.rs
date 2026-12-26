@@ -39,6 +39,7 @@ pub(crate) struct Pool {
     pub search_seconds: f64,
     pub cnn_seconds: f64,
     pub cnn_pose_workers: usize,
+    pub cnn_device: &'static str,
 }
 
 /// Search, refine, CNN-score and select. `ligand` keeps its explicit hydrogens. The CNN receptor is typed
@@ -49,7 +50,7 @@ pub(crate) fn pipeline(
     ligand: &Path,
     bounds: &Path,
 ) -> Result<Pool, String> {
-    pipeline_with_seed(receptor_pdbqt, cnn_receptor_pdb, ligand, bounds, SEED, 4)
+    pipeline_with_seed(receptor_pdbqt, cnn_receptor_pdb, ligand, bounds, SEED, 4, None, false)
 }
 
 pub(crate) fn pipeline_with_seed(
@@ -59,6 +60,8 @@ pub(crate) fn pipeline_with_seed(
     bounds: &Path,
     seed: u32,
     workers: usize,
+    metal: Option<&mut (crate::cnn::Ensemble, Option<String>)>,
+    allow_cpu_retry: bool,
 ) -> Result<Pool, String> {
     let ligand_text = raw::read_text(ligand)?;
     let mut parsed = parse_sdf(&ligand_text)?;
@@ -122,32 +125,54 @@ pub(crate) fn pipeline_with_seed(
         }
     }
     let t_cnn = Instant::now();
-    let models = CpuEnsemble::load().map_err(|e| format!("{e:#}"))?;
-    let cnn_pose_workers = raw::cpu_pose_workers(workers, gnina.refined.len());
-    let mut scores: Vec<[f32; 3]> = Vec::with_capacity(gnina.refined.len());
-    raw::for_each_cpu_pose(
-        &gnina.refined,
-        &receptor_atoms,
-        workers,
-        |index, pose, scratch| {
-            let mut posed = template.clone();
-            if pose.coordinates.len() != posed.atoms.len() {
-                return Err(format!(
-                    "candidate {index}: coordinate count {} != ligand atoms {}",
-                    pose.coordinates.len(), posed.atoms.len(),
-                ));
-            }
-            for (atom, xyz) in posed.atoms.iter_mut().zip(&pose.coordinates) {
-                atom.xyz = xyz.map(f64::from);
-            }
-            scratch.evaluate(&posed, false, |atoms, center, grid| {
+    // Both backends see the original in-memory f32 coordinates, including
+    // invalid poses. Never round-trip through SDF for GNINA preselection.
+    let place = |index: usize| -> Result<Ligand, String> {
+        let pose = &gnina.refined[index];
+        let mut posed = template.clone();
+        if pose.coordinates.len() != posed.atoms.len() {
+            return Err(format!("candidate {index}: coordinate count {} != ligand atoms {}",
+                pose.coordinates.len(), posed.atoms.len()));
+        }
+        for (atom, xyz) in posed.atoms.iter_mut().zip(&pose.coordinates) {
+            atom.xyz = xyz.map(f64::from);
+        }
+        Ok(posed)
+    };
+    let cpu = || -> Result<Vec<[f32; 3]>, String> {
+        let models = CpuEnsemble::load().map_err(|e| format!("{e:#}"))?;
+        let mut scores = Vec::with_capacity(gnina.refined.len());
+        raw::for_each_cpu_pose(&gnina.refined, &receptor_atoms, workers,
+            |index, _, scratch| {
+                scratch.evaluate(&place(index)?, false, |atoms, center, grid| {
+                    models.score_atoms(atoms, center, grid)
+                }).map(|(values, _)| values).map_err(|e| format!("candidate {index}: {e}"))
+            },
+            |values| scores.push(values),
+        )?;
+        Ok(scores)
+    };
+    let (scores, cnn_device) = if let Some((models, fallback)) = metal {
+        let mut scratch = raw::PoseScratch::new(&receptor_atoms);
+        let result = (0..gnina.refined.len()).map(|index| {
+            scratch.evaluate(&place(index)?, false, |atoms, center, grid| {
                 models.score_atoms(atoms, center, grid)
-            })
-            .map(|(scores, _)| scores)
-            .map_err(|e| format!("candidate {index}: {e}"))
-        },
-        |scores_i| scores.push(scores_i),
-    )?;
+            }).map(|(values, _)| values).map_err(|e| format!("candidate {index}: {e}"))
+        }).collect::<Result<Vec<_>, String>>();
+        match result {
+            Ok(scores) => (scores, "metal"),
+            Err(e) if allow_cpu_retry => {
+                eprintln!("Metal preselection failed. Repeating all candidates on CPU. {e}");
+                *fallback = Some(e);
+                *models = crate::cnn::Ensemble::load().map_err(|e| format!("{e:#}"))?;
+                (cpu()?, "cpu")
+            }
+            Err(e) => return Err(e),
+        }
+    } else { (cpu()?, "cpu") };
+    let cnn_pose_workers = if cnn_device == "cpu" {
+        raw::cpu_pose_workers(workers, gnina.refined.len())
+    } else { 0 };
     let cnn_seconds = t_cnn.elapsed().as_secs_f64();
     let ensemble: Vec<f32> = scores
         .iter()
@@ -169,6 +194,7 @@ pub(crate) fn pipeline_with_seed(
         search_seconds,
         cnn_seconds,
         cnn_pose_workers,
+        cnn_device,
     })
 }
 

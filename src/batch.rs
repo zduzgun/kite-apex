@@ -1,3 +1,4 @@
+use crate::resources::Device;
 use crate::profile::{OutputPoses, Profile};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -10,7 +11,7 @@ use std::time::Instant;
 
 const MAX_JOBS: usize = 4;
 const CPU_PER_JOB: usize = 4;
-const USAGE: &str = "kite batch [--mode hop|cruise|soar|apex] [--jobs N] [--output-poses N|all] MANIFEST.json NEW_OUTPUT_DIR";
+const USAGE: &str = "kite batch [--mode hop|cruise|soar|apex|apex+] [--device auto|cpu|metal|cuda] [--jobs N] [--output-poses N|all] MANIFEST.json NEW_OUTPUT_DIR";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -32,7 +33,7 @@ struct ResultRow<'a> {
 
 pub(crate) fn help() {
     println!("Usage: {USAGE}");
-    println!("Run independent CPU docking processes. Up to four jobs, with up to four CPU workers per job.");
+    println!("On Metal builds the default is auto and one job. For Apex+ set KITE2_BIN and use a TXT pocket in box_json. Up to four jobs, with up to four CPU workers per job.");
     println!("Manifest: a JSON array of jobs with id, receptor, ligand and box_json. Relative input paths are resolved against the manifest directory.");
     println!("Choose a new output directory. Each case uses its own subdirectory. See logs/ and batch_summary.json for errors.");
 }
@@ -41,12 +42,16 @@ pub(crate) fn run(args: &[OsString]) -> Result<(), String> {
     let mut profile = None;
     let mut output_poses = None;
     let mut requested_jobs = None;
+    let mut device = None;
     let mut positional = Vec::new();
     let mut remaining = args.iter();
     while let Some(arg) = remaining.next() {
         match arg.to_str() {
             Some("--mode") if profile.is_none() => {
                 profile = Some(Profile::parse(remaining.next().ok_or("missing --mode value")?)?);
+            }
+            Some("--device") if device.is_none() => {
+                device = Some(Device::parse(remaining.next().ok_or("missing --device value")?)?);
             }
             Some("--jobs") if requested_jobs.is_none() => {
                 let value = remaining.next().and_then(|value| value.to_str())
@@ -72,7 +77,10 @@ pub(crate) fn run(args: &[OsString]) -> Result<(), String> {
     let available = crate::resources::cpu_workers(100);
     let threads = available.min(CPU_PER_JOB);
     let limit = (available / threads).min(MAX_JOBS);
-    let jobs = requested_jobs.unwrap_or(limit);
+    let device = device.unwrap_or(if cfg!(all(target_os = "macos", feature = "metal-cnn")) {
+        Device::Auto
+    } else { Device::Cpu });
+    let jobs = requested_jobs.unwrap_or(if device == Device::Cpu && profile != Profile::ApexPlus { limit } else { 1 });
     if jobs > limit {
         return Err(format!("requested {jobs} jobs, but the CPU budget allows {limit} with {threads} workers per job"));
     }
@@ -115,7 +123,7 @@ pub(crate) fn run(args: &[OsString]) -> Result<(), String> {
                 loop {
                     let index = next.fetch_add(1, Ordering::Relaxed);
                     let Some(case) = cases.get(index) else { break };
-                    let result = dock_case(exe, case, out, profile.name(), poses, threads);
+                    let result = dock_case(exe, case, out, profile.name(), poses, threads, device);
                     eprintln!("[{}/{}] {} {}", index + 1, cases.len(), case.id,
                               if result.success { "complete" } else { "failed" });
                     results.push((index, result));
@@ -132,7 +140,7 @@ pub(crate) fn run(args: &[OsString]) -> Result<(), String> {
     })?;
     let failed = rows.iter().filter(|row| !row.success).count();
     let summary = serde_json::json!({
-        "version": env!("CARGO_PKG_VERSION"), "mode": profile.name(), "device": "cpu",
+        "version": env!("CARGO_PKG_VERSION"), "mode": profile.name(), "device": device.name(),
         "jobs": jobs, "cpu_workers_per_job": threads, "elapsed_seconds": start.elapsed().as_secs_f64(),
         "completed": rows.len() - failed, "failed": failed, "cases": rows,
     });
@@ -157,14 +165,14 @@ fn valid_id(id: &str) -> bool {
 }
 
 fn dock_case<'a>(
-    exe: &Path, case: &'a Job, out: &Path, mode: &str, poses: &str, threads: usize,
+    exe: &Path, case: &'a Job, out: &Path, mode: &str, poses: &str, threads: usize, device: Device,
 ) -> ResultRow<'a> {
     let start = Instant::now();
     let result = (|| {
         let log = File::create(out.join("logs").join(format!("{}.log", case.id)))?;
         let stderr = log.try_clone()?;
         Command::new(exe)
-            .args(["dock", "--mode", mode, "--device", "cpu", "--resources", "100", "--output-poses", poses])
+            .args(["dock", "--mode", mode, "--device", device.name(), "--resources", "100", "--output-poses", poses])
             .args([case.receptor.as_os_str(), case.ligand.as_os_str(), case.box_json.as_os_str()])
             .arg(out.join(&case.id))
             .env("RAYON_NUM_THREADS", threads.to_string())

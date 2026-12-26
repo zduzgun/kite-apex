@@ -46,9 +46,22 @@ pub(crate) fn score(
     sdf: &str,
     case_id: &str,
     reference_layout: bool,
+    device: crate::resources::Device,
 ) -> Result<Scores, String> {
-    let mut models = Ensemble::load().map_err(|e| format!("{e:#}"))?;
-    score_with_progress(receptor, sdf, case_id, reference_layout, &mut models, 1, |_, _| {})
+    use crate::resources::Device;
+    let (mut models, reason) = Ensemble::load_for(device).map_err(|e| format!("{e:#}"))?;
+    if let Some(reason) = reason { eprintln!("Scoring on CPU. {reason}"); }
+    let run = |models: &mut Ensemble| score_with_progress(
+        receptor, sdf, case_id, reference_layout, models, 1, |_, _| {});
+    match run(&mut models) {
+        Err(error) if device == Device::Auto && models.device() != "cpu" => {
+            eprintln!("GPU scoring failed. Recomputing all poses on CPU. {error}");
+            drop(models);
+            let mut cpu = Ensemble::load().map_err(|e| format!("{e:#}"))?;
+            run(&mut cpu)
+        }
+        result => result,
+    }
 }
 
 // Bound concurrent grids and the inference workspace on laptops and compute nodes.
@@ -122,7 +135,7 @@ pub(crate) fn score_with_progress(
                 on_pose(poses.len(), total);
             },
         )?,
-        #[cfg(feature = "cuda-cnn")]
+        #[cfg(any(feature = "cuda-cnn", all(feature = "metal-cnn", target_os = "macos")))]
         serial => {
             let mut scratch = PoseScratch::new(receptor);
             for (i, ligand) in ligands.iter().enumerate() {
@@ -150,7 +163,7 @@ pub(crate) struct PoseScratch {
 }
 
 impl PoseScratch {
-    fn new(receptor: &[GridAtom]) -> Self {
+    pub(crate) fn new(receptor: &[GridAtom]) -> Self {
         Self {
             grid: vec![0.0; TOTAL_VOXELS],
             atoms: receptor.to_vec(),

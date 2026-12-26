@@ -52,5 +52,36 @@ fn main() -> io::Result<()> {
     }
 
     let out = env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR for build scripts");
+    if env::var_os("CARGO_FEATURE_METAL_CNN").is_some()
+        && env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos")
+    {
+        build_metal(Path::new(&out))?;
+    }
     fs::write(PathBuf::from(out).join("license-bundle.txt"), bundle)
+}
+
+fn build_metal(out: &Path) -> io::Result<()> {
+    use std::process::Command;
+    let object = out.join("ensemble.o");
+    println!("cargo:rerun-if-changed=metal/ensemble.m");
+    let arch = match env::var("CARGO_CFG_TARGET_ARCH").as_deref() {
+        Ok("aarch64") => "arm64",
+        Ok("x86_64") => "x86_64",
+        _ => return Err(io::Error::other("unsupported Metal target architecture")),
+    };
+    let clang = Command::new("xcrun")
+        .args(["--sdk", "macosx", "clang", "-O3", "-fobjc-arc", "-arch", arch,
+               "-mmacosx-version-min=13.2", "-c", "metal/ensemble.m", "-o"])
+        .arg(&object).status()?;
+    if !clang.success() || !Command::new("xcrun").args(["ar", "rcs"])
+        .arg(out.join("libkite_metal.a")).arg(object).status()?.success() {
+        return Err(io::Error::other("Metal bridge build failed"));
+    }
+    println!("cargo:rustc-link-search=native={}", out.display());
+    println!("cargo:rustc-link-lib=static=kite_metal");
+    for name in ["Foundation", "Metal", "MetalPerformanceShaders", "MetalPerformanceShadersGraph"] {
+        println!("cargo:rustc-link-lib=framework={name}");
+    }
+    println!("cargo:rustc-link-lib=objc");
+    Ok(())
 }

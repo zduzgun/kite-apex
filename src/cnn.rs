@@ -63,6 +63,8 @@ fn read_weights() -> TractResult<[Vec<u8>; 3]> {
 
 pub(crate) enum Ensemble {
     Cpu(CpuEnsemble),
+    #[cfg(all(feature = "metal-cnn", target_os = "macos"))]
+    Metal(crate::metal::Models),
     #[cfg(feature = "cuda-cnn")]
     Cuda(crate::cuda::Models),
 }
@@ -103,6 +105,18 @@ impl Ensemble {
         if device == Device::Cpu {
             return Self::load().map(|models| (models, None));
         }
+        #[cfg(all(feature = "metal-cnn", target_os = "macos"))]
+        if matches!(device, Device::Auto | Device::Metal) {
+            let weights = read_weights()?;
+            let parts = weights.each_ref().map(Vec::as_slice);
+            return match crate::metal::Models::load(parts) {
+                Ok(models) => Ok((Self::Metal(models), None)),
+                Err(error) if device == Device::Metal => Err(error),
+                Err(error) => CpuEnsemble::from_weights(parts)
+                    .map(|models| (Self::Cpu(models), Some(format!("{error:#}")))),
+            };
+        }
+        ensure!(device != Device::Metal, "Metal requires a macOS build with the metal-cnn feature");
         #[cfg(feature = "cuda-cnn")]
         let weights = read_weights()?;
         #[cfg(feature = "cuda-cnn")]
@@ -124,6 +138,8 @@ impl Ensemble {
     pub(crate) fn device(&self) -> &'static str {
         match self {
             Self::Cpu(_) => "cpu",
+            #[cfg(all(feature = "metal-cnn", target_os = "macos"))]
+            Self::Metal(_) => "metal",
             #[cfg(feature = "cuda-cnn")]
             Self::Cuda(_) => "cuda",
         }
@@ -132,9 +148,17 @@ impl Ensemble {
     fn score(&mut self, grid: &[f32]) -> TractResult<([f32; 3], [f32; 3])> {
         match self {
             Self::Cpu(models) => models.score(grid),
+            #[cfg(all(feature = "metal-cnn", target_os = "macos"))]
+            Self::Metal(models) => models.score(grid),
             #[cfg(feature = "cuda-cnn")]
             Self::Cuda(models) => models.score(SHAPE, grid),
         }
+    }
+
+    pub(crate) fn metal_gpu(&self) -> Option<&str> {
+        #[cfg(all(feature = "metal-cnn", target_os = "macos"))]
+        if let Self::Metal(model) = self { return Some(&model.gpu); }
+        None
     }
 
     pub(crate) fn smoke_test(&mut self) -> TractResult<()> {
@@ -329,4 +353,46 @@ pub fn score_typed(path: &Path) -> TractResult<Scores> {
             poses,
         }],
     })
+}
+
+#[cfg(all(test, feature = "metal-cnn", target_os = "macos"))]
+mod metal_parity {
+    use super::*;
+    use crate::resources::Device;
+
+    #[test]
+    #[ignore = "Requires a real Metal GPU and all three hash-pinned models"]
+    fn metal_matches_cpu_on_boundary_and_interior_voxels() -> TractResult<()> {
+        let mut cpu = Ensemble::load()?;
+        let (mut gpu, fallback) = Ensemble::load_for(Device::Metal)?;
+        assert!(fallback.is_none());
+        assert_eq!(gpu.device(), "metal");
+        let mut grid = vec![0.0_f32; TOTAL_VOXELS];
+        let mut worst = [0.0_f32; 2];
+        for variant in 0..4 {
+            grid.fill(0.);
+            for c in 0..CHANNELS {
+                for z in 0..DIM {
+                    if (variant == 0 && z != 0) || (variant == 1 && z != DIM - 1) {
+                        continue;
+                    }
+                    for y in 0..DIM {
+                        let x = (c * 23 + y * 7 + z * 11) % DIM;
+                        let i = ((c * DIM + z) * DIM + y) * DIM + x;
+                        grid[i] = if variant == 3 { 0. } else { (1 + (i * 37) % 101) as f32 / 101. };
+                    }
+                }
+            }
+            let (scores, affinities) = cpu.score(&grid)?;
+            let (s, a) = gpu.score(&grid)?;
+            for i in 0..3 {
+                worst[0] = worst[0].max((scores[i] - s[i]).abs());
+                worst[1] = worst[1].max((affinities[i] - a[i]).abs());
+            }
+            assert_eq!((s,a), gpu.score(&grid)?, "Metal repeat on the same grid changed");
+        }
+        eprintln!("Maximum probability and pK deviations: {worst:?}");
+        assert!(worst[0] <= 1e-4 && worst[1] <= 1e-3);
+        Ok(())
+    }
 }

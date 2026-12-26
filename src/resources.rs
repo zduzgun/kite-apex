@@ -7,6 +7,7 @@ pub(crate) enum Device {
     Auto,
     Cpu,
     Cuda,
+    Metal,
 }
 
 impl Device {
@@ -14,8 +15,9 @@ impl Device {
         match value.to_str() {
             Some("auto") => Ok(Self::Auto),
             Some("cpu") => Ok(Self::Cpu),
+            Some("metal") => Ok(Self::Metal),
             Some("cuda") => Ok(Self::Cuda),
-            _ => Err(format!("invalid --device value {:?}. Use auto, cpu, or cuda", value)),
+            _ => Err(format!("invalid --device value {:?}. Use auto, cpu, metal, or cuda", value)),
         }
     }
 
@@ -24,6 +26,7 @@ impl Device {
         match self {
             Self::Auto => "auto",
             Self::Cpu => "cpu",
+            Self::Metal => "metal",
             Self::Cuda => "cuda",
         }
     }

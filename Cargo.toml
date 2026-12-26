@@ -1,6 +1,6 @@
 [package]
 name = "kite3-product"
-version = "1.0.0-rc.3.native.5"
+version = "1.0.0-rc.3.native.5.metal.1"
 edition = "2021"
 license = "Apache-2.0"
 publish = false
@@ -31,6 +31,7 @@ libloading = { version = "=0.8.9", optional = true }
 libc = "=0.2.191"
 
 [features]
+metal-cnn = ["embedded-cnn"]
 standalone-cpu = ["embedded-cnn", "apex_ga/standalone-mmff94"]
 benchmark-controls = ["embedded-cnn"]
 native-h-relax = ["embedded-cnn","kite3_sdf_typing/native-h-relax"]

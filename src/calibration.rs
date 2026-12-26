@@ -32,11 +32,14 @@ impl Hardware {
         } else {
             OsStr::new("nvidia-smi")
         };
-        let gpu = Command::new(program).args([
+        let gpu = if cfg!(target_os = "macos") {
+            Command::new("/usr/bin/sw_vers").arg("-buildVersion").output().ok()
+                .map(|o| format!("{} macOS {}", cpu, String::from_utf8_lossy(&o.stdout).trim()))
+        } else { Command::new(program).args([
             "--query-gpu=name,uuid,driver_version", "--format=csv,noheader",
         ]).output().ok().filter(|output| output.status.success())
             .and_then(|output| String::from_utf8(output.stdout).ok())
-            .map(|text| text.trim().to_owned()).filter(|text| !text.is_empty());
+            .map(|text| text.trim().to_owned()).filter(|text| !text.is_empty()) };
         Self {
             os: env::consts::OS.into(), arch: env::consts::ARCH.into(), cpu,
             cpu_workers: BUDGETS.map(resources::cpu_workers), gpu,
@@ -48,6 +51,10 @@ impl Hardware {
 }
 
 fn cpu_model() -> String {
+    #[cfg(target_os = "macos")]
+    if let Ok(output) = Command::new("/usr/sbin/sysctl").args(["-n", "machdep.cpu.brand_string"]).output() {
+        if output.status.success() { return String::from_utf8_lossy(&output.stdout).trim().to_owned(); }
+    }
     #[cfg(target_arch = "x86_64")]
     {
         use std::arch::x86_64::__cpuid;
@@ -176,16 +183,16 @@ impl ResultPool {
         }
         for (a, b) in expected.iter().zip(actual) {
             if a["pool_index"] != b["pool_index"] {
-                return Err("CUDA pose ranking differs".into());
+                return Err("GPU pose ranking differs".into());
             }
             for (key, tolerance) in [("model_scores", 1e-4), ("model_affinities_pk", 1e-3)] {
                 let left = a[key].as_object().ok_or("missing CPU model scores")?;
-                let right = b[key].as_object().ok_or("missing CUDA model scores")?;
+                let right = b[key].as_object().ok_or("missing GPU model scores")?;
                 if left.len() != 3 || right.len() != 3 || !left.iter().all(|(name, value)| {
                     value.as_f64().zip(right.get(name).and_then(Value::as_f64))
                         .is_some_and(|(x, y)| (x - y).abs() <= tolerance)
                 }) {
-                    return Err(format!("CUDA {key} exceeds the numerical tolerance"));
+                    return Err(format!("GPU {key} exceeds the numerical tolerance"));
                 }
             }
         }
@@ -207,7 +214,7 @@ pub(crate) fn run(
     let mut baseline: Option<ResultPool> = None;
     let mut fastest: Option<Choice> = None;
     let mut trials = Vec::new();
-    for device in [Device::Cpu, Device::Cuda] {
+    for device in [Device::Cpu, if cfg!(all(feature = "metal-cnn", target_os = "macos")) { Device::Metal } else { Device::Cuda }] {
         let mut worker_counts = BTreeSet::new();
         for (percentage, workers) in BUDGETS.into_iter().zip(hardware.cpu_workers) {
             if !worker_counts.insert(workers) { continue; }
@@ -232,7 +239,7 @@ pub(crate) fn run(
             fs::write(output.join(format!("{id}.stdout.txt")), child.stdout).map_err(|e| e.to_string())?;
             fs::write(output.join(format!("{id}.stderr.txt")), &child.stderr).map_err(|e| e.to_string())?;
             let log = String::from_utf8_lossy(&child.stderr);
-            let unavailable = !child.status.success() && log.contains("CUDA initialization failed");
+            let unavailable = !child.status.success() && log.contains("initialization failed");
             let mut trial = Trial {
                 id, resources: percentage, device: device.name().into(), eligible: false,
                 seconds: None, reason: None,

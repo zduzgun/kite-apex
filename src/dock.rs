@@ -209,10 +209,12 @@ fn search_gnina(
     apex_layout: bool,
     seed: u32,
     workers: usize,
+    metal: Option<&mut (Ensemble, Option<String>)>,
+    allow_cpu_retry: bool,
 ) -> Result<GninaPool, String> {
     if let Some([query, _]) = reference_ligands {
         let [rec, _] = vina_pdbqt.ok_or("reference GNINA requires prepared receptor PDBQT")?;
-        crate::gnina_original::pipeline_with_seed(rec, None, query, bounds, seed, workers)
+        crate::gnina_original::pipeline_with_seed(rec, None, query, bounds, seed, workers, metal, allow_cpu_retry)
             .map(GninaPool::CnnSelected)
     } else if apex_layout {
         // Same refinement and three-model preselection even without archived input files.
@@ -220,7 +222,7 @@ fn search_gnina(
             Some([pdbqt, _]) => (pdbqt, None),
             None => (receptor, Some(receptor)),
         };
-        crate::gnina_original::pipeline_with_seed(search_rec, cnn_pdb, ligand, bounds, seed, workers)
+        crate::gnina_original::pipeline_with_seed(search_rec, cnn_pdb, ligand, bounds, seed, workers, metal, allow_cpu_retry)
             .map(GninaPool::CnnSelected)
     } else {
         gnina_cpu::search_with_workers(
@@ -255,20 +257,20 @@ fn run_engine_pool(
     crate::require_new_output(output)?;
     // Standard Apex and the two recognized KITE2 outcomes share the
     // four native generators and their input preparation in this executable.
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     if matches!(profile, Profile::Apex | Profile::ApexPlus) {
         if non_empty_env("KITE3_BENCH_ENGINES").is_some() || non_empty_env("KITE3_BENCH_POOL_ONLY").as_deref()==Some("1") {
             return Err("V6 control requires unmodified engines and full scoring".into());
         }
     }
 
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     if engines.contains(&"kite2") || kite2_bin.is_some() {
-        return Err("Apex+ requires the KITE2 Linux launcher. Use the Linux build.".into());
+        return Err("Apex+ requires the KITE2 launcher on Linux or macOS.".into());
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     let original_bounds = bounds;
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     let kite2_executable = engines.contains(&"kite2")
         .then(|| crate::kite2_support::executable(kite2_bin, original_bounds))
         .transpose()?;
@@ -291,12 +293,15 @@ fn run_engine_pool(
     let start = Instant::now();
 
     progress.show("Preparing inputs");
-    let mut cuda_preload_seconds = 0.0;
-    let cuda_models = if options.device == Device::Cuda && !pool_only && !engines.contains(&"kite2") {
+    let mut gpu_preload_seconds = 0.0;
+    let prefers_metal = options.device == Device::Metal || (options.device == Device::Auto
+        && cfg!(all(feature = "metal-cnn", target_os = "macos")));
+    let mut gpu_models = if !pool_only && (prefers_metal ||
+        (options.device == Device::Cuda && !engines.contains(&"kite2"))) {
         let preload = Instant::now();
-        let models = Ensemble::load_for(Device::Cuda)
-            .map_err(|e| format!("CUDA initialization failed: {e:#}. Use --device cpu or --device auto."))?;
-        cuda_preload_seconds = preload.elapsed().as_secs_f64();
+        let models = Ensemble::load_for(options.device)
+            .map_err(|e| format!("{} initialization failed: {e:#}. Use --device cpu or --device auto.", options.device.name().to_uppercase()))?;
+        gpu_preload_seconds = preload.elapsed().as_secs_f64();
         Some(models)
     } else {
         None
@@ -316,12 +321,12 @@ fn run_engine_pool(
     let mut kite3_topology = None;
     let mut ligand_torsions = None;
     let requested_profile = profile;
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     let mut fallback_reason: Option<&'static str> = None;
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     let fallback_reason: Option<&'static str> = None;
 
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     let kite2 = if let Some(executable) = kite2_executable.as_ref() {
         progress.show("KITE2 sampling");
         let start = Instant::now();
@@ -331,6 +336,8 @@ fn run_engine_pool(
             Outcome::Poses(generated) => {
                 search_budget.insert("kite2", serde_json::json!({
                     "operation": "apex-support",
+                    "device": serde_json::from_str::<serde_json::Value>(&generated.result_json)
+                        .ok().and_then(|report| report.get("device").cloned()),
                     "scoring": "disabled",
                     "binary_sha256": generated.binary_sha256,
                     "config_sha256": generated.config_sha,
@@ -528,10 +535,11 @@ fn run_engine_pool(
     };
     // The final frame order is a property of the scoring protocol, independent of input source.
     let apex_layout = matches!(profile, Profile::Apex | Profile::ApexPlus) || reference_ligands.is_some();
-    let run_gnina = || {
+    let mut run_gnina = || {
         let started = Instant::now();
         let result =
-            search_gnina(receptor, ligand, bounds, vina_pdbqt, reference_ligands, apex_layout, seed, engine_workers)
+            search_gnina(receptor, ligand, bounds, vina_pdbqt, reference_ligands, apex_layout, seed, engine_workers,
+                gpu_models.as_mut().filter(|(m, _)| m.device() == "metal"), options.device == Device::Auto)
                 .map_err(|e| format!("apex engine gnina failed: {e}"))?;
         Ok::<_, String>((result, started.elapsed().as_secs_f64()))
     };
@@ -595,6 +603,7 @@ fn run_engine_pool(
             GninaPool::CnnSelected(original) => {
                 preselection = Some(serde_json::json!({
                     "elapsed_seconds": original.cnn_seconds,
+                    "device": original.cnn_device,
                     "pose_workers": original.cnn_pose_workers,
                     "candidate_count": original.refined.len(),
                 }));
@@ -761,7 +770,7 @@ fn run_engine_pool(
         progress.done();
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     if let Some(generated) = &kite2 {
         for (index, record) in generated.sdf.split_terminator("$$$$\n").enumerate() {
             let engine_rank = index + 1;
@@ -826,20 +835,17 @@ fn run_engine_pool(
             models, workers, |done, total| progress.poses(done, total),
         )
     };
-    let (mut models, mut cuda_fallback) = match cuda_models {
+    let (mut models, mut gpu_fallback) = match gpu_models {
         Some(ready) => ready,
-        None => {
-            let ready = Ensemble::load_for(options.device).map_err(|e| format!("{e:#}"))?;
-            if let Some(reason) = &ready.1 {
-                eprintln!("CUDA unavailable. Scoring the complete pool on CPU. {reason}");
-            }
-            ready
-        }
+        None => Ensemble::load_for(options.device).map_err(|e| format!("{e:#}"))?,
     };
+    if let Some(reason) = &gpu_fallback {
+        eprintln!("GPU unavailable. Scoring the complete pool on CPU. {reason}");
+    }
     let cnn_batch = match score_pool(&mut models) {
-        Err(error) if options.device == Device::Auto && models.device() == "cuda" => {
-            eprintln!("CUDA scoring failed. Recomputing the complete pool on CPU. {error}");
-            cuda_fallback = Some(error);
+        Err(error) if options.device == Device::Auto && models.device() != "cpu" => {
+            eprintln!("GPU scoring failed. Recomputing the complete pool on CPU. {error}");
+            gpu_fallback = Some(error);
             drop(models);
             models = Ensemble::load().map_err(|e| format!("{e:#}"))?;
             score_pool(&mut models)?
@@ -847,10 +853,11 @@ fn run_engine_pool(
         result => result?,
     };
     let cnn_device = models.device();
+    let metal_gpu = models.metal_gpu().map(str::to_owned);
     drop(models);
     progress.done();
     progress.show("Ranking poses");
-    let cnn_seconds = cuda_preload_seconds + cnn_start.elapsed().as_secs_f64();
+    let cnn_seconds = gpu_preload_seconds + cnn_start.elapsed().as_secs_f64();
     let scores = &cnn_batch.cases[0].poses;
     if scores.len() != pool.len() {
         return Err(format!(
@@ -996,9 +1003,12 @@ fn run_engine_pool(
             "pool_pose_counts_by_engine": pose_counts,
             "pool_sources": pool_sources_json,
             "device": "cpu",
+            "search_device": "cpu",
             "cnn_device": cnn_device,
             "cnn_device_requested": options.device.name(),
-            "cuda_fallback_reason": cuda_fallback,
+            "gpu_fallback_reason": gpu_fallback,
+            "metal_gpu": metal_gpu,
+            "cuda_fallback_reason": if cfg!(all(feature = "metal-cnn", target_os = "macos")) { None } else { gpu_fallback.as_ref() },
             "cnn_cpu_pose_workers": if cnn_device == "cpu" { raw::cpu_pose_workers(workers, scored_pose_count) } else { 0 },
             "cpu_workers": workers,
             "cpu_resource_percentage": options.percentage,
@@ -1023,12 +1033,13 @@ fn run_engine_pool(
             "ranked_poses": ranked_poses_json,
             "search_seconds": search_seconds,
             "cnn_seconds": cnn_seconds,
-            "cuda_preload_seconds": cuda_preload_seconds,
+            "gpu_preload_seconds": gpu_preload_seconds,
+            "cuda_preload_seconds": if options.device == Device::Cuda { gpu_preload_seconds } else { 0.0 },
             "elapsed_seconds": elapsed_seconds,
         });
         let json = serde_json::to_vec_pretty(&record).map_err(|e| e.to_string())?;
         fs::write(run_path, json).map_err(|e| e.to_string())?;
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
         if let Some(generated) = &kite2 {
             fs::write(output.join("kite2_poses.sdf"), &generated.sdf).map_err(|e| e.to_string())?;
             fs::write(output.join("kite2_result.json"), &generated.result_json).map_err(|e| e.to_string())?;
