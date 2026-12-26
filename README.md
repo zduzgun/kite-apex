@@ -4,6 +4,17 @@
 
 Known-pocket protein–ligand docking with pooled pose search and three-model CNN ranking.
 
+## Apple Silicon development build
+
+[Mac source and quick start](https://github.com/zduzgun/kite-apex/tree/feature/macos-metal) · [Pinned implementation](https://github.com/zduzgun/kite-apex/tree/0e75810bf79c93d4556db0dd28361cb820b28fbb) · [CPU and Metal checks](https://github.com/zduzgun/kite-apex/blob/0e75810bf79c93d4556db0dd28361cb820b28fbb/docs/METAL-VALIDATION.md)
+
+The private `1.0.0-rc.3.native.5.metal.1` branch runs GNINA preselection and final three-network scoring with Metal on supported Macs. The four search engines use CPU workers. Apex+ can also use a separate KITE2 Metal launcher. The branch includes source and tests. Prepare the model files locally. The V7 benchmark used the study builds below.
+
+```sh
+git fetch origin
+git switch feature/macos-metal
+```
+
 ## F_Bench V7 study versions
 
 The default branch preserves the earlier alpha.4 source and guide. Check out a study tag for its matching root `Cargo.toml`. These are private source snapshots. Both require local build inputs.
