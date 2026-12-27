@@ -4,29 +4,41 @@
 
 Known-pocket protein–ligand docking with pooled pose search and three-model CNN ranking.
 
+## F_Bench V8 · Apex+ native.5
+
+[Zenodo dataset](https://doi.org/10.5281/zenodo.25675185) · [Versioned analysis](https://github.com/zduzgun/kite-apex-benchmark/tree/v2026.12.27-r8) · [Study builds and digests](https://github.com/zduzgun/kite-apex-benchmark/blob/v2026.12.27-r8/V8-versions.json)
+
+Apex+ 1.0.0-rc.3.native.5 ranked a pose within 2 Å of the reference first in **2,892 of 4,188 runs (69.05%)** on MareNostrum 5. The pool contained a near-native pose in 3,931 runs (93.86%). In 95 runs, KITE2 returned no accepted sample or encountered a residue-numbering error. Apex+ then used the four built-in searches with the same pocket and seed. These runs contributed 58 first-pose successes.
+
+V8 provides recorded measurements and scripts for numerical verification. The V7 control below and the macOS pilot are separate builds. This repository has no release tag for the exact Linux native.5 build used in V8. The dataset excludes that executable, its source, raw native.5 poses, the external KITE2 runtime and model weights.
+
+### Acknowledgments
+
+We thank the developers of AutoDock Vina, QuickVina 2, GNINA, libmolgrid, Boltz-2, RDKit, Chematic, tract and PoseBusters, the structural and sequence data providers, and the maintainers of the supporting libraries. The [project credits](https://github.com/zduzgun/kite-apex-benchmark/blob/v2026.12.27-r8/V8-ACKNOWLEDGMENTS.md) describe the contributions to search, preparation, scoring, validation and analysis. The [Linux dependency inventory](https://github.com/zduzgun/kite-apex-benchmark/blob/v2026.12.27-r8/V8-Rust-dependencies.csv) lists individual package versions. See the notices for the specific build you use.
+
 ## Apple Silicon development build
 
 [Mac source and quick start](https://github.com/zduzgun/kite-apex/tree/feature/macos-metal) · [Pinned implementation](https://github.com/zduzgun/kite-apex/tree/0e75810bf79c93d4556db0dd28361cb820b28fbb) · [CPU and Metal checks](https://github.com/zduzgun/kite-apex/blob/0e75810bf79c93d4556db0dd28361cb820b28fbb/docs/METAL-VALIDATION.md)
 
-The private `1.0.0-rc.3.native.5.metal.1` branch runs GNINA preselection and final three-network scoring with Metal on supported Macs. The four search engines use CPU workers. Apex+ can also use a separate KITE2 Metal launcher. The branch includes source and tests. Prepare the model files locally. The V7 benchmark used the study builds below.
+The `1.0.0-rc.3.native.5.metal.1` development build runs GNINA preselection and final three-network scoring with Metal on supported Macs. The four search engines use CPU workers. Apex+ can also use a separate KITE2 Metal launcher. The branch includes source and tests. Prepare the model files locally. The V7 benchmark used the study builds below.
 
 ```sh
 git fetch origin
 git switch feature/macos-metal
 ```
 
-## F_Bench V7 study versions
+## Historical F_Bench V7 study versions
 
-The default branch preserves the earlier alpha.4 source and guide. Check out a study tag for its matching root `Cargo.toml`. These are private source snapshots. Both require local build inputs.
+The default branch preserves the earlier alpha.4 source and guide. Check out a study tag for its matching root `Cargo.toml`. Both source snapshots require local build inputs.
 
 | Study component | Source at tag | How to reproduce the intended path |
 | --- | --- | --- |
 | Standard Apex | [apex-v1.0.0-alpha.5.standalone.1](https://github.com/zduzgun/kite-apex/tree/apex-v1.0.0-alpha.5.standalone.1) | See the [build guide](https://github.com/zduzgun/kite-apex/blob/apex-v1.0.0-alpha.5.standalone.1/README.md) for the default and additional seeds. Use the [matrix variant](https://github.com/zduzgun/kite-apex/blob/apex-v1.0.0-alpha.5.standalone.1/replay/README.md) for the prepared-input executable used in fallback. |
 | Apex+ V7 | [apex-plus-v1.0.0-rc.3.v6control.4](https://github.com/zduzgun/kite-apex/tree/apex-plus-v1.0.0-rc.3.v6control.4) | [Restore the source](https://github.com/zduzgun/kite-apex/blob/apex-plus-v1.0.0-rc.3.v6control.4/README.md) with the four verified inputs. The control calls external KITE2 and uses a specific standard executable on two validated failure paths. |
 
-Both tags include `audit/verify.py` and a license review. [Standard terms](https://github.com/zduzgun/kite-apex/blob/apex-v1.0.0-alpha.5.standalone.1/audit/REVIEW.md) and [control terms](https://github.com/zduzgun/kite-apex/blob/apex-plus-v1.0.0-rc.3.v6control.4/audit/REVIEW.md) differ. Keep the repository private pending review of the legacy control preparation code and third-party rights. Changing repository visibility would also expose the tags.
+Both tags include `audit/verify.py` and a license review. [Standard terms](https://github.com/zduzgun/kite-apex/blob/apex-v1.0.0-alpha.5.standalone.1/audit/REVIEW.md) and [control terms](https://github.com/zduzgun/kite-apex/blob/apex-plus-v1.0.0-rc.3.v6control.4/audit/REVIEW.md) differ. Review of the legacy control preparation code and third-party redistribution rights remains pending. Check the corresponding notices before redistribution.
 
-[Study data and analysis](https://github.com/zduzgun/kite-apex-benchmark) · [V7 measurements](https://doi.org/10.5281/zenodo.25524837) · [Executable digests](https://github.com/zduzgun/kite-apex-benchmark/blob/main/V7-versions.json)
+[Study data and analysis](https://github.com/zduzgun/kite-apex-benchmark) · [V7 measurements](https://doi.org/10.5281/zenodo.25524837) · [V7 executable digests](https://github.com/zduzgun/kite-apex-benchmark/blob/main/V7-versions.json)
 
 First-party KITE Apex software in this repository is licensed under the [Apache License, Version 2.0](LICENSE) (`Apache-2.0`), permitting academic and commercial use without a separate commercial agreement. Adapted third-party components (`Meeko` and Windows `glibc`/`fdlibm` math under `LGPL-2.1`; see [`RELINKING.md`](RELINKING.md)), external `GNINA` ONNX models and `RDKit` `MMFF94` data ([`MODELS.md`](MODELS.md)), and `KITE` trademarks ([`TRADEMARK_POLICY.md`](TRADEMARK_POLICY.md)) follow their respective terms.
 
