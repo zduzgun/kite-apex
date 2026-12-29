@@ -4,6 +4,8 @@
 
 Known-pocket protein–ligand docking with pooled pose search and three-model CNN ranking.
 
+[Explore KITE Apex and related molecular modeling tools at Düzgün Lab](https://duzgunlab.com/software/#apex).
+
 ## F_Bench V8 · Apex+ native.5
 
 [Zenodo dataset](https://doi.org/10.5281/zenodo.25675185) · [Versioned analysis](https://github.com/zduzgun/kite-apex-benchmark/tree/v2026.12.27-r8) · [Study builds and digests](https://github.com/zduzgun/kite-apex-benchmark/blob/v2026.12.27-r8/V8-versions.json)
