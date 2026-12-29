@@ -10,7 +10,17 @@ Known-pocket protein–ligand docking with pooled pose search and three-model CN
 
 [Zenodo dataset](https://doi.org/10.5281/zenodo.25675185) · [Versioned analysis](https://github.com/zduzgun/kite-apex-benchmark/tree/v2026.12.27-r8) · [Study builds and digests](https://github.com/zduzgun/kite-apex-benchmark/blob/v2026.12.27-r8/V8-versions.json)
 
-Apex+ 1.0.0-rc.3.native.5 ranked a pose within 2 Å of the reference first in **2,892 of 4,188 runs (69.05%)** on MareNostrum 5. The pool contained a near-native pose in 3,931 runs (93.86%). In 95 runs, KITE2 returned no accepted sample or encountered a residue-numbering error. Apex+ then used the four built-in searches with the same pocket and seed. These runs contributed 58 first-pose successes.
+The F_Bench V8 known-pocket panel covered **1,396 complexes** with three seeds per complex. Across 4,188 runs on MareNostrum 5, Apex+ 1.0.0-rc.3.native.5 achieved the following results.
+
+| Outcome | Runs | Rate |
+| --- | ---: | ---: |
+| At least one candidate within 2 Å of the reference | 3,931 | 93.86% |
+| First-ranked pose within 2 Å | 2,892 | 69.05% |
+| First-ranked pose within 2 Å and passing all 22 PoseBusters checks | 2,781 | 66.40% |
+
+The threshold was symmetry-corrected ligand heavy-atom RMSD ≤ 2 Å. The denominator for every rate is 4,188 runs. First-pose recovery was 64.57% for standard Apex and 61.94% for GNINA 1.3.3 (32/132). The methods used different compute budgets. See the [V8 summary](https://github.com/zduzgun/kite-apex-benchmark/blob/v2026.12.27-r8/V8-summary.csv).
+
+In 95 runs, KITE2 returned no accepted sample or encountered a residue-numbering error. Apex+ then used the four built-in searches with the same pocket and seed. These runs contributed 58 first-pose successes.
 
 V8 provides recorded measurements and scripts for numerical verification. The V7 control below and the macOS pilot are separate builds. This repository has no release tag for the exact Linux native.5 build used in V8. The dataset excludes that executable, its source, raw native.5 poses, the external KITE2 runtime and model weights.
 
